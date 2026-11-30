@@ -1,0 +1,249 @@
+.all-projects-page {
+    min-height: 100vh;
+    background: #f8f9fc;
+    font-family: Inter, Arial, sans-serif;
+    color: #20243a;
+}
+
+.all-projects-topbar {
+    height: 76px;
+    padding: 0 7%;
+    background: #fff;
+    border-bottom: 1px solid #eceef3;
+    display: flex;
+    align-items: center;
+}
+
+.back-btn {
+    background: transparent;
+    border: none;
+    color: #6b7280;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 8px 12px;
+    border-radius: 8px;
+    transition: background 0.2s, color 0.2s;
+}
+
+.back-btn:hover {
+    background: #f3f4f6;
+    color: #111827;
+}
+
+.all-projects-content {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 50px 24px;
+}
+
+.all-projects-header h1 {
+    font-size: 32px;
+    font-weight: 750;
+    margin: 0 0 8px;
+    letter-spacing: -1px;
+}
+
+.all-projects-header p {
+    color: #858b9b;
+    font-size: 15px;
+    margin: 0 0 40px;
+}
+
+.all-projects-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 20px;
+}
+
+/* Card Container */
+.all-project-card {
+    background: white;
+    border: 1px solid #eceef3;
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: relative;
+    overflow: visible;
+    /* So dropdown can pop out */
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.all-project-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+}
+
+/* When menu is open, keep it above others */
+.all-project-card.active-menu {
+    z-index: 50 !important;
+    transform: none !important;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+}
+
+.all-project-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 700;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.all-project-icon.blue {
+    background: #e9edff;
+    color: #6378ee;
+}
+
+.all-project-icon.orange {
+    background: #fff0df;
+    color: #df9c5c;
+}
+
+.all-project-icon.purple {
+    background: #f0eaff;
+    color: #9876df;
+}
+
+.all-project-icon.yellow {
+    background: #fff8df;
+    color: #d5ac4e;
+}
+
+.all-project-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.all-project-info h3 {
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #111827;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.all-project-info h3:hover {
+    text-decoration: underline;
+}
+
+.all-project-info p {
+    margin: 0;
+    font-size: 12px;
+    color: #6b7280;
+}
+
+/* Inline Edit Input */
+.edit-input {
+    width: 100%;
+    padding: 4px 6px;
+    margin-bottom: 4px;
+    border: 1px solid #6366f1;
+    border-radius: 4px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #111827;
+    outline: none;
+    font-family: inherit;
+}
+
+/* Dropdown Styles */
+.menu-wrapper {
+    position: relative;
+    z-index: 10;
+}
+
+.more-button {
+    border: none;
+    background: transparent;
+    font-size: 20px;
+    cursor: pointer;
+    color: #626a7d;
+    padding: 4px 8px;
+    border-radius: 6px;
+    letter-spacing: 2px;
+    transition: background 0.2s;
+}
+
+.more-button:hover {
+    background: #f3f4f6;
+}
+
+.dropdown-menu {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    margin-top: 5px;
+    background: white;
+    border: 1px solid #eceef3;
+    border-radius: 8px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+    z-index: 100;
+    min-width: 130px;
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+}
+
+.dropdown-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 8px 12px;
+    background: none;
+    border: none;
+    font-size: 13px;
+    cursor: pointer;
+    border-radius: 4px;
+    color: #374151;
+    transition: background 0.2s;
+}
+
+.dropdown-item:hover {
+    background: #f3f4f6;
+}
+
+.dropdown-item.delete {
+    color: #ef4444;
+}
+
+.dropdown-item.delete:hover {
+    background: #fef2f2;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    background: white;
+    border: 1px dashed #eceef3;
+    border-radius: 14px;
+}
+
+.empty-state p {
+    color: #6b7280;
+    margin-bottom: 20px;
+}
+
+.create-btn {
+    background: #5267ee;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.create-btn:hover {
+    background: #4154d6;
+}
