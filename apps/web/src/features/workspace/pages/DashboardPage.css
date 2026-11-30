@@ -1,0 +1,657 @@
+* {
+    box-sizing: border-box;
+}
+
+.dashboard {
+    min-height: 100vh;
+    background: #f8f9fc;
+    color: #20243a;
+    font-family: Inter, Arial, sans-serif;
+}
+
+.topbar {
+    height: 76px;
+    padding: 0 7%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #fff;
+    border-bottom: 1px solid #eceef3;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 23px;
+    font-weight: 750;
+    letter-spacing: -1px;
+}
+
+.brand-icon {
+    color: #5267ee;
+    font-size: 29px;
+}
+
+.nav-right {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.search-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #f6f7fa;
+    border: 1px solid #eceef3;
+    padding: 10px 13px;
+    border-radius: 10px;
+    width: 280px;
+    color: #9298a9;
+}
+
+.search-box input {
+    border: none;
+    outline: none;
+    background: transparent;
+    width: 100%;
+    font-size: 13px;
+}
+
+.shortcut {
+    white-space: nowrap;
+    font-size: 11px;
+}
+
+.icon-button {
+    border: none;
+    background: transparent;
+    font-size: 22px;
+    cursor: pointer;
+    color: #626a7d;
+}
+
+.avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #e5e9ff;
+    color: #5267ee;
+    font-weight: 700;
+}
+
+.dashboard-content {
+    max-width: 1240px;
+    margin: auto;
+    padding: 55px 35px 80px;
+}
+
+.hero {
+    min-height: 270px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 35px 35px;
+}
+
+.eyebrow {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: #6878ed;
+    font-weight: 750;
+}
+
+.hero h1 {
+    font-size: clamp(38px, 5vw, 57px);
+    line-height: 1.12;
+    letter-spacing: -2.5px;
+    margin: 17px 0;
+    font-weight: 750;
+}
+
+.hero h1 span {
+    color: #5b6ff0;
+}
+
+.hero-copy p,
+.section-heading p,
+.recent-heading p {
+    color: #858b9b;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.hero-art {
+    width: 350px;
+    height: 220px;
+    position: relative;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(circle, #e7eaff 0%, transparent 70%);
+}
+
+.art-card {
+    position: absolute;
+    width: 175px;
+    height: 125px;
+    border-radius: 15px;
+    background: white;
+    box-shadow: 0 15px 40px #6674aa20;
+    padding: 20px;
+    font-size: 27px;
+}
+
+.art-card-one {
+    transform: rotate(-10deg) translate(-25px, -5px);
+    color: #6578ef;
+}
+
+.art-card-two {
+    transform: rotate(9deg) translate(45px, 20px);
+    color: #edaa64;
+}
+
+.art-line {
+    height: 7px;
+    background: #edf0f8;
+    border-radius: 10px;
+    margin-top: 13px;
+}
+
+.art-line.short {
+    width: 60%;
+    margin-top: 8px;
+}
+
+.art-orbit {
+    position: absolute;
+    right: 20px;
+    top: 5px;
+    color: #edaa64;
+    font-size: 32px;
+}
+
+.create-section,
+.recent-section {
+    margin-top: 32px;
+}
+
+.section-heading h2,
+.recent-heading h2 {
+    font-size: 20px;
+    margin: 0;
+    letter-spacing: -0.5px;
+}
+
+.section-heading p,
+.recent-heading p {
+    margin: 7px 0 20px;
+}
+
+.create-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.create-card {
+    display: flex;
+    text-align: left;
+    align-items: flex-start;
+    gap: 20px;
+    padding: 27px;
+    border: 1px solid transparent;
+    border-radius: 17px;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.create-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 30px #20243a12;
+}
+
+.board-card {
+    background: #edf0ff;
+    border-color: #e1e6ff;
+}
+
+.document-card {
+    background: #fff4e9;
+    border-color: #ffead5;
+}
+
+.create-icon {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    background: #fff;
+    border-radius: 13px;
+    font-size: 25px;
+    color: #5b6ff0;
+}
+
+.document-card .create-icon {
+    color: #df9651;
+}
+
+.create-text h3 {
+    margin: 2px 0 8px;
+    font-size: 17px;
+}
+
+.create-text p {
+    color: #777e90;
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 0 0 15px;
+}
+
+.create-text span {
+    font-size: 13px;
+    color: #5369e8;
+    font-weight: 700;
+}
+
+.document-card .create-text span {
+    color: #cf8741;
+}
+
+.recent-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.view-all {
+    background: transparent;
+    border: none;
+    color: #596ce8;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.projects-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+}
+
+.project-card {
+    background: #fff;
+    border: 1px solid #eceef3;
+    border-radius: 14px;
+    overflow: visible;
+    /* Pehle se hai */
+    position: relative;
+    z-index: 1;
+    /* Default z-index */
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.project-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 30px #20243a10;
+}
+
+/* Naya Rule: Jab menu khula ho */
+.project-card.active-menu {
+    z-index: 50 !important;
+    /* Sabse upar aayega */
+    transform: none !important;
+    /* Hover effect remove kar do taaki menu clip na ho */
+    box-shadow: 0 12px 30px #20243a15;
+    /* Halka sa shadow */
+}
+
+.project-preview {
+    height: 155px;
+    display: grid;
+    place-items: center;
+    position: relative;
+    overflow: hidden;
+    /* Image portion ke liye */
+    border-top-left-radius: 14px;
+    border-top-right-radius: 14px;
+    cursor: pointer;
+}
+
+.project-preview>span {
+    font-size: 55px;
+    font-weight: 700;
+    z-index: 1;
+    opacity: 0.8;
+}
+
+.project-preview.blue {
+    background: #e9edff;
+    color: #6378ee;
+}
+
+.project-preview.orange {
+    background: #fff0df;
+    color: #df9c5c;
+}
+
+.project-preview.purple {
+    background: #f0eaff;
+    color: #9876df;
+}
+
+.project-preview.yellow {
+    background: #fff8df;
+    color: #d5ac4e;
+}
+
+.preview-decoration {
+    width: 110px;
+    height: 110px;
+    border: 1px solid currentColor;
+    border-radius: 24px;
+    position: absolute;
+    transform: rotate(35deg);
+    opacity: 0.2;
+}
+
+.project-info {
+    padding: 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.project-title-area {
+    flex: 1;
+    min-width: 0;
+}
+
+.project-title-area h3 {
+    margin: 0 0 7px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: text;
+}
+
+.project-title-area p {
+    color: #969baa;
+    font-size: 11px;
+    margin: 0;
+}
+
+.edit-input {
+    width: 100%;
+    padding: 2px 6px;
+    margin-bottom: 7px;
+    border: 1px solid #6366f1;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: bold;
+    color: #20243a;
+    outline: none;
+    font-family: inherit;
+}
+
+/* Dropdown Styles */
+.menu-wrapper {
+    position: relative;
+    z-index: 10;
+}
+
+.more-button {
+    border: none;
+    background: transparent;
+    font-size: 20px;
+    cursor: pointer;
+    color: #626a7d;
+    padding: 4px 8px;
+    border-radius: 6px;
+    letter-spacing: 2px;
+    transition: background 0.2s;
+}
+
+.more-button:hover {
+    background: #f3f4f6;
+}
+
+.dropdown-menu {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    margin-top: 5px;
+    background: white;
+    border: 1px solid #eceef3;
+    border-radius: 8px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+    z-index: 100;
+    min-width: 130px;
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+}
+
+.dropdown-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 8px 12px;
+    background: none;
+    border: none;
+    font-size: 13px;
+    cursor: pointer;
+    border-radius: 4px;
+    color: #374151;
+    transition: background 0.2s;
+}
+
+.dropdown-item:hover {
+    background: #f3f4f6;
+}
+
+.dropdown-item.delete {
+    color: #ef4444;
+}
+
+.dropdown-item.delete:hover {
+    background: #fef2f2;
+}
+
+/* Back Button for List View */
+.back-button {
+    background: transparent;
+    border: none;
+    color: #6b7280;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: color 0.2s;
+}
+
+.back-button:hover {
+    color: #111827;
+}
+
+/* Excel-style Table View */
+.projects-table-wrapper {
+    background: white;
+    border: 1px solid #eceef3;
+    border-radius: 12px;
+    overflow: hidden;
+    /* Keeps table corners rounded */
+    margin-top: 20px;
+}
+
+.projects-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.projects-table th {
+    background: #f8f9fc;
+    padding: 14px 20px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid #eceef3;
+}
+
+.projects-table td {
+    padding: 12px 20px;
+    border-bottom: 1px solid #f3f4f6;
+    vertical-align: middle;
+}
+
+.projects-table tr:last-child td {
+    border-bottom: none;
+}
+
+.projects-table tr:hover td {
+    background: #f8f9fc;
+}
+
+/* Highlight row if dropdown is open */
+.projects-table tr.active-row td {
+    background: #f8f9fc;
+}
+
+.table-name-cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+}
+
+.table-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.table-icon.blue {
+    background: #e9edff;
+    color: #6378ee;
+}
+
+.table-icon.orange {
+    background: #fff0df;
+    color: #df9c5c;
+}
+
+.table-icon.purple {
+    background: #f0eaff;
+    color: #9876df;
+}
+
+.table-icon.yellow {
+    background: #fff8df;
+    color: #d5ac4e;
+}
+
+.table-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: #111827;
+    cursor: text;
+}
+
+.table-type,
+.table-date {
+    font-size: 13px;
+    color: #6b7280;
+}
+
+/* Fix table view input box */
+.table-name-cell .edit-input {
+    margin-bottom: 0;
+    padding: 4px 8px;
+}
+
+/* Ensure dropdown menus inside tables don't get clipped */
+.projects-table-wrapper {
+    overflow: visible;
+    /* Override hidden to allow dropdowns */
+    border-radius: 12px;
+}
+
+/* To keep border radius on table head visually */
+.projects-table thead {
+    border-radius: 12px 12px 0 0;
+    overflow: hidden;
+}
+
+.projects-table th:first-child {
+    border-top-left-radius: 12px;
+}
+
+.projects-table th:last-child {
+    border-top-right-radius: 12px;
+}
+
+@media (max-width: 850px) {
+    .projects-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .hero-art {
+        width: 260px;
+    }
+}
+
+@media (max-width: 600px) {
+    .topbar {
+        padding: 0 18px;
+    }
+
+    .search-box {
+        display: none;
+    }
+
+    .dashboard-content {
+        padding: 35px 18px;
+    }
+
+    .hero {
+        padding: 10px 5px 25px;
+    }
+
+    .hero-art {
+        display: none;
+    }
+
+    .create-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .projects-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .recent-heading {
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .view-all {
+        font-size: 12px;
+    }
+}
