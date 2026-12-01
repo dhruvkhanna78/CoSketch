@@ -1,0 +1,39 @@
+import { MousePointer2, Hand, Square, Circle, CircleDashed, Minus, Pencil, Type, Palette } from "lucide-react";
+import { AppearancePanel } from "./AppearancePanel";
+
+export function WhiteboardToolbar({ state }: { state: any }) {
+    const tools = [
+        { id: "select", label: "Select", icon: MousePointer2 },
+        { id: "hand", label: "Pan", icon: Hand },
+        { id: "rectangle", label: "Rectangle", icon: Square },
+        { id: "circle", label: "Circle", icon: Circle },
+        { id: "line", label: "Line", icon: Minus },
+        { id: "ellipse", label: "Ellipse", icon: CircleDashed },
+        { id: "pen", label: "Draw", icon: Pencil },
+        { id: "text", label: "Text", icon: Type },
+    ];
+
+    return (
+        <aside className="editor-toolbar">
+            {tools.map(({ id, label, icon: Icon }) => (
+                <button
+                    key={id}
+                    title={label}
+                    className={`editor-tool ${state.tool === id ? "active" : ""}`}
+                    onClick={() => state.setTool(id)}
+                >
+                    <Icon size={20} />
+                </button>
+            ))}
+            <div className="toolbar-divider" />
+            <button
+                className={`editor-tool ${state.showAppearance ? "active" : ""}`}
+                title="Appearance Settings"
+                onClick={() => state.setShowAppearance((prev: boolean) => !prev)}
+            >
+                <Palette size={20} />
+            </button>
+            {state.showAppearance && <AppearancePanel {...state} />}
+        </aside>
+    );
+}
