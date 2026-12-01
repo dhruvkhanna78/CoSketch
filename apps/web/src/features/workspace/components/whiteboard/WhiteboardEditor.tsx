@@ -31,6 +31,7 @@ export default function WhiteboardEditor({ view, setView, shapes, setShapes, sta
                         tool={state.tool}
                         fillColor={state.fillColor}
                         strokeColor={state.strokeColor}
+                        strokeStyle={state.strokeStyle}
                         strokeWidth={state.strokeWidth}
                         isFillTransparent={state.isFillTransparent}
                     />

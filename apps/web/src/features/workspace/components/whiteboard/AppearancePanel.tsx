@@ -107,14 +107,27 @@ export function AppearancePanel(props: any) {
             <div className="appearance-section">
                 <span className="appearance-label">Stroke style</span>
                 <div className="button-group">
+                    {/* Solid */}
                     <button className={`icon-toggle ${props.strokeStyle === "solid" ? "active" : ""}`} onClick={() => props.setStrokeStyle("solid")}>
-                        <svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 7h10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
+                        <svg width="16" height="16" viewBox="0 0 16 16">
+                            <path d="M2 8h12" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                        </svg>
                     </button>
+
+                    {/* Dashed */}
                     <button className={`icon-toggle ${props.strokeStyle === "dashed" ? "active" : ""}`} onClick={() => props.setStrokeStyle("dashed")}>
-                        <svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 7h2m2 0h2m2 0h2" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
+                        <svg width="16" height="16" viewBox="0 0 16 16">
+                            {/* 3 separate distinct dashes */}
+                            <path d="M2 8h3 M7 8h3 M12 8h2" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                        </svg>
                     </button>
+
+                    {/* Dotted */}
                     <button className={`icon-toggle ${props.strokeStyle === "dotted" ? "active" : ""}`} onClick={() => props.setStrokeStyle("dotted")}>
-                        <svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 7h.5m2 0h.5m2 0h.5m2 0h.5m2 0h.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
+                        <svg width="16" height="16" viewBox="0 0 16 16">
+                            {/* 4 separate dots (zero-length paths with round caps) */}
+                            <path d="M2 8h0 M6 8h0 M10 8h0 M14 8h0" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                        </svg>
                     </button>
                 </div>
             </div>

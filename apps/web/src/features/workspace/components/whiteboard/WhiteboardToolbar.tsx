@@ -1,4 +1,4 @@
-import { MousePointer2, Hand, Square, Circle, CircleDashed, Minus, Pencil, Type, Palette } from "lucide-react";
+import { MousePointer2, Hand, Square, Circle, CircleDashed, Minus, Pencil, Type, Palette, Eraser } from "lucide-react";
 import { AppearancePanel } from "./AppearancePanel";
 
 export function WhiteboardToolbar({ state }: { state: any }) {
@@ -10,6 +10,7 @@ export function WhiteboardToolbar({ state }: { state: any }) {
         { id: "line", label: "Line", icon: Minus },
         { id: "ellipse", label: "Ellipse", icon: CircleDashed },
         { id: "pen", label: "Draw", icon: Pencil },
+        { id: "eraser", label: "Eraser", icon: Eraser },
         { id: "text", label: "Text", icon: Type },
     ];
 

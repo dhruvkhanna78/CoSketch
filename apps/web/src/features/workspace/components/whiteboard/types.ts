@@ -13,6 +13,7 @@ export interface RectangleShape {
     fill: string;
     stroke: string;
     strokeWidth: number;
+    strokeStyle?: string;
 }
 
 export interface CircleShape {
@@ -24,6 +25,7 @@ export interface CircleShape {
     fill: string;
     stroke: string;
     strokeWidth: number;
+    strokeStyle?: string;
 }
 
 export interface EllipseShape {
@@ -36,6 +38,7 @@ export interface EllipseShape {
     fill: string;
     stroke: string;
     strokeWidth: number;
+    strokeStyle?: string;
 }
 
 export interface LineShape {
@@ -44,6 +47,7 @@ export interface LineShape {
     points: [number, number, number, number];
     stroke: string;
     strokeWidth: number;
+    strokeStyle?: string;
 }
 
 export type CanvasShape = RectangleShape | CircleShape | EllipseShape | LineShape;
