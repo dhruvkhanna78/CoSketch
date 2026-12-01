@@ -1,0 +1,113 @@
+.doc-editor-layout {
+    height: 100%;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #f8f9fb;
+    font-family: Inter, system-ui, sans-serif;
+}
+
+/* Reuse the same header styles from your whiteboard */
+.doc-editor-layout .editor-header {
+    height: 64px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    background: #ffffff;
+    border-bottom: 1px solid #e8e9ed;
+    z-index: 2;
+}
+
+.doc-editor-layout .editor-header-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.doc-editor-layout .editor-header-left strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: #202124;
+}
+
+.doc-editor-layout .editor-board-status {
+    display: block;
+    margin-top: 3px;
+    color: #9297a1;
+    font-size: 11px;
+}
+
+.doc-editor-layout .editor-icon-button {
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: #626875;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.doc-editor-layout .editor-icon-button:hover {
+    background: #f0f1f4;
+    color: #202124;
+}
+
+.doc-editor-layout .editor-save-status {
+    color: #858b96;
+    font-size: 12px;
+}
+
+/* Main Content Area */
+.doc-editor-main {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    justify-content: center;
+    padding: 40px 24px;
+    background-color: #f3f4f6;
+    background-image: radial-gradient(#d5d8df 1px, transparent 1px);
+    background-size: 20px 20px;
+}
+
+.doc-editor-page {
+    width: 100%;
+    max-width: 800px;
+    height: max-content;
+    min-height: 100%;
+    background: #ffffff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.05);
+    border-radius: 8px;
+    padding: 60px;
+    display: flex;
+}
+
+.doc-editor-textarea {
+    width: 100%;
+    min-height: 600px;
+    resize: none;
+    border: none;
+    outline: none;
+    font-size: 16px;
+    line-height: 1.7;
+    color: #202124;
+    font-family: inherit;
+    background: transparent;
+}
+
+.doc-editor-textarea::placeholder {
+    color: #a1a1aa;
+}
+
+.doc-editor-loading {
+    color: #9297a1;
+    font-size: 14px;
+    margin-top: 40px;
+}
