@@ -14,6 +14,7 @@ function BoardPage() {
     const whiteboardState = useWhiteboard();
     const [view, setView] = useState<ViewState>({ scale: 1, x: 0, y: 0 });
     const [shapes, setShapes] = useState<CanvasShape[]>([]);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
     // Handle physical mouse back/forward buttons
     useEffect(() => {
@@ -34,24 +35,17 @@ function BoardPage() {
         return () => window.removeEventListener("mouseup", handleMouseNav);
     }, [navigate]);
 
-    // Dummy handlers for now (we can implement history next!)
     const handleUndo = () => console.log("Undo clicked");
     const handleRedo = () => console.log("Redo clicked");
 
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
-
             {/* Unified Top Bar */}
             <div style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "12px 24px",
-                background: "#fff",
-                borderBottom: "1px solid #e8e9ed"
+                display: "flex", alignItems: "center", justifyContent: "space-between",
+                padding: "12px 24px", background: "#fff", borderBottom: "1px solid #e8e9ed"
             }}>
-
-                {/* Left Side: Back Button, Title & Board ID */}
+                {/* Left Side */}
                 <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
                     <button
                         onClick={() => navigate("/")}
@@ -59,37 +53,26 @@ function BoardPage() {
                     >
                         <ArrowLeft size={20} />
                     </button>
-
                     <div style={{ width: "1px", height: "24px", background: "#e8e9ed" }} />
-
                     <div>
                         <strong style={{ display: "block", fontSize: "14px", fontWeight: 600, color: "#202124" }}>Untitled board</strong>
                         <span style={{ display: "block", marginTop: "3px", color: "#9297a1", fontSize: "11px" }}>Board ID: {boardId}</span>
                     </div>
                 </div>
 
-                {/* Right Side: Undo/Redo & Status */}
+                {/* Right Side */}
                 <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                    <button
-                        className="editor-icon-button"
-                        title="Undo"
-                        onClick={handleUndo}
-                    >
+                    <button className="editor-icon-button" title="Undo" onClick={handleUndo}>
                         <Undo2 size={19} />
                     </button>
-                    <button
-                        className="editor-icon-button"
-                        title="Redo"
-                        onClick={handleRedo}
-                    >
+                    <button className="editor-icon-button" title="Redo" onClick={handleRedo}>
                         <Redo2 size={19} />
                     </button>
-
                     <span style={{ marginLeft: "8px", color: "#858b96", fontSize: "12px" }}>All changes saved</span>
                 </div>
             </div>
 
-            {/* Editor Area (No Tabs, just the Whiteboard) */}
+            {/* Editor Area */}
             <div style={{ flex: 1, position: "relative" }}>
                 <WhiteboardEditor
                     view={view}
@@ -97,6 +80,8 @@ function BoardPage() {
                     shapes={shapes}
                     setShapes={setShapes}
                     state={whiteboardState}
+                    selectedIds={selectedIds}
+                    setSelectedIds={setSelectedIds}
                 />
             </div>
         </div>

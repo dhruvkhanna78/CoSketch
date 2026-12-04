@@ -4,18 +4,27 @@ import { WhiteboardToolbar } from "./WhiteboardToolbar";
 import { WhiteboardCanvas } from "./WhiteboardCanvas";
 import { ViewState, CanvasShape } from "./types";
 
-// Define the new props that BoardPage is sending
-interface Props {
+interface WhiteboardEditorProps {
     view: ViewState;
     setView: React.Dispatch<React.SetStateAction<ViewState>>;
     shapes: CanvasShape[];
     setShapes: React.Dispatch<React.SetStateAction<CanvasShape[]>>;
     state: any;
+    selectedIds: string[];
+    setSelectedIds: React.Dispatch<React.SetStateAction<string[]>>;
 }
 
-export default function WhiteboardEditor({ view, setView, shapes, setShapes, state }: Props) {
-    const handleZoomIn = () => setView(v => ({ ...v, scale: Math.min(4, v.scale * 1.25) }));
-    const handleZoomOut = () => setView(v => ({ ...v, scale: Math.max(0.25, v.scale / 1.25) }));
+export default function WhiteboardEditor({
+    view,
+    setView,
+    shapes,
+    setShapes,
+    state,
+    selectedIds,
+    setSelectedIds,
+}: WhiteboardEditorProps) {
+    const handleZoomIn = () => setView((v) => ({ ...v, scale: Math.min(4, v.scale * 1.25) }));
+    const handleZoomOut = () => setView((v) => ({ ...v, scale: Math.max(0.25, v.scale / 1.25) }));
     const handleResetView = () => setView({ scale: 1, x: 0, y: 0 });
 
     return (
@@ -34,6 +43,8 @@ export default function WhiteboardEditor({ view, setView, shapes, setShapes, sta
                         strokeStyle={state.strokeStyle}
                         strokeWidth={state.strokeWidth}
                         isFillTransparent={state.isFillTransparent}
+                        selectedIds={selectedIds}
+                        setSelectedIds={setSelectedIds}
                     />
                     <div className="editor-zoom-controls">
                         <button className="editor-icon-button" onClick={handleZoomOut} title="Zoom out"><ZoomOut size={18} /></button>

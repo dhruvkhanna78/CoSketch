@@ -14,6 +14,7 @@ export interface RectangleShape {
     stroke: string;
     strokeWidth: number;
     strokeStyle?: string;
+    rotation?: number;
 }
 
 export interface CircleShape {
@@ -26,6 +27,7 @@ export interface CircleShape {
     stroke: string;
     strokeWidth: number;
     strokeStyle?: string;
+    rotation?: number;
 }
 
 export interface EllipseShape {
@@ -39,18 +41,32 @@ export interface EllipseShape {
     stroke: string;
     strokeWidth: number;
     strokeStyle?: string;
+    rotation?: number;
 }
 
 export interface LineShape {
     id: string;
     type: "line";
-    points: [number, number, number, number];
+    points: [number, number, number, number]; // Start X, Start Y, End X, End Y
     stroke: string;
     strokeWidth: number;
     strokeStyle?: string;
+    rotation?: number;
 }
 
-export type CanvasShape = RectangleShape | CircleShape | EllipseShape | LineShape;
+// ADD THIS NEW INTERFACE FOR THE PEN TOOL
+export interface PathShape {
+    id: string;
+    type: "path";
+    points: number[]; // Array of multiple points [x1, y1, x2, y2, x3, y3...]
+    stroke: string;
+    strokeWidth: number;
+    strokeStyle?: string;
+    rotation?: number;
+}
+
+// UPDATE THIS TO INCLUDE PathShape
+export type CanvasShape = RectangleShape | CircleShape | EllipseShape | LineShape | PathShape;
 
 export interface ViewState {
     scale: number;
