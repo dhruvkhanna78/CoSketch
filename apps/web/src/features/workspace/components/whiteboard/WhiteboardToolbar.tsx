@@ -1,7 +1,13 @@
 import { MousePointer2, Hand, Square, Circle, CircleDashed, Minus, Pencil, Type, Palette, Eraser } from "lucide-react";
 import { AppearancePanel } from "./AppearancePanel";
 
-export function WhiteboardToolbar({ state }: { state: any }) {
+interface WhiteboardToolbarProps {
+    state: any;
+    selectedIds: string[];
+    onLayerAction: (action: "bringToFront" | "sendToBack" | "bringForward" | "sendBackward") => void;
+}
+
+export function WhiteboardToolbar({ state, selectedIds, onLayerAction }: WhiteboardToolbarProps) {
     const tools = [
         { id: "select", label: "Select", icon: MousePointer2 },
         { id: "hand", label: "Pan", icon: Hand },
@@ -34,7 +40,13 @@ export function WhiteboardToolbar({ state }: { state: any }) {
             >
                 <Palette size={20} />
             </button>
-            {state.showAppearance && <AppearancePanel {...state} />}
+            {state.showAppearance && (
+                <AppearancePanel
+                    {...state}
+                    selectedIds={selectedIds}
+                    onLayerAction={onLayerAction}
+                />
+            )}
         </aside>
     );
 }

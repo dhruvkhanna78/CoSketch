@@ -16,6 +16,7 @@ interface Props {
     isFillTransparent: boolean;
     selectedIds: string[];
     setSelectedIds: React.Dispatch<React.SetStateAction<string[]>>;
+    onLayerAction?: (action: "bringToFront" | "sendToBack" | "bringForward" | "sendBackward") => void;
 }
 
 const getDash = (style?: string) => (style === "dashed" ? [10, 10] : style === "dotted" ? [2, 6] : undefined);
@@ -367,15 +368,19 @@ export function WhiteboardCanvas(props: Props) {
     const handleTransformEnd = (e: any) => {
         const node = e.target as Konva.Node;
         const id = node.id();
-        // Read the node BEFORE resetting it, and outside the state updater (which may run twice)
-        const x = node.x(), y = node.y(), scaleX = node.scaleX(), scaleY = node.scaleY(), rotation = node.rotation();
+
+        // Read node values BEFORE resetting
+        const x = node.x(), y = node.y();
+        const scaleX = node.scaleX(), scaleY = node.scaleY();
+        const rotation = node.rotation();
         const matrix = node.getTransform().copy();
         const isLinear = node.getClassName() === "Line";
 
+        // Reset scale (but NOT position/rotation yet)
         node.setAttrs({ scaleX: 1, scaleY: 1, skewX: 0, skewY: 0 });
         if (isLinear) node.setAttrs({ x: 0, y: 0, rotation: 0 });
 
-        // Lines & paths: bake move/scale/rotation into the points
+        // Define bake function for lines/paths
         const bake = (points: number[]) => {
             const out: number[] = [];
             for (let i = 0; i < points.length; i += 2) {
@@ -388,18 +393,81 @@ export function WhiteboardCanvas(props: Props) {
         setShapes((current) =>
             current.map((s) => {
                 if (s.id !== id) return s;
-                if (s.type === "rectangle")
-                    return { ...s, x, y, width: Math.max(5, s.width * scaleX), height: Math.max(5, s.height * scaleY), rotation };
-                if (s.type === "circle")
-                    return { ...s, x, y, radius: Math.max(2, s.radius * Math.max(scaleX, scaleY)), rotation };
-                if (s.type === "ellipse")
-                    return { ...s, x, y, radiusX: Math.max(2, s.radiusX * scaleX), radiusY: Math.max(2, s.radiusY * scaleY), rotation };
-                if (s.type === "line")
+
+                if (s.type === "rectangle") {
+                    return {
+                        ...s,
+                        x,
+                        y,
+                        width: Math.max(5, s.width * scaleX),
+                        height: Math.max(5, s.height * scaleY),
+                        rotation,
+                    };
+                }
+                if (s.type === "circle") {
+                    return {
+                        ...s,
+                        x,
+                        y,
+                        radius: Math.max(2, s.radius * Math.max(scaleX, scaleY)),
+                        rotation,
+                    };
+                }
+                if (s.type === "ellipse") {
+                    return {
+                        ...s,
+                        x,
+                        y,
+                        radiusX: Math.max(2, s.radiusX * scaleX),
+                        radiusY: Math.max(2, s.radiusY * scaleY),
+                        rotation,
+                    };
+                }
+
+                // Lines & paths: bake transform into points, reset position/rotation
+                if (s.type === "line") {
                     return { ...s, points: bake(s.points) as [number, number, number, number], rotation: 0 };
+                }
                 return { ...s, points: bake(s.points), rotation: 0 };
             })
         );
     };
+    // Layers
+    const handleLayerAction = (action: "bringToFront" | "sendToBack" | "bringForward" | "sendBackward") => {
+        if (selectedIds.length === 0) return;
+
+        setShapes(prev => {
+            const selected = prev.filter(s => selectedIds.includes(s.id));
+            const others = prev.filter(s => !selectedIds.includes(s.id));
+
+            if (action === "bringToFront") return [...others, ...selected];
+            if (action === "sendToBack") return [...selected, ...others];
+
+            // One-step forward/backward
+            const next = [...prev];
+            if (action === "sendBackward") {
+                for (let i = 1; i < next.length; i++) {
+                    const curr = next[i];
+                    const above = next[i - 1];
+                    if (curr && above && selectedIds.includes(curr.id) && !selectedIds.includes(above.id)) {
+                        next[i] = above;
+                        next[i - 1] = curr;
+                    }
+                }
+            } else if (action === "bringForward") {
+                for (let i = next.length - 2; i >= 0; i--) {
+                    const curr = next[i];
+                    const below = next[i + 1];
+                    if (curr && below && selectedIds.includes(curr.id) && !selectedIds.includes(below.id)) {
+                        next[i] = below;
+                        next[i + 1] = curr;
+                    }
+                }
+            }
+            return next;
+        });
+    };
+
 
     return (
         <div ref={containerRef} className={`editor-canvas ${tool === "hand" ? "pan-mode" : tool === "eraser" ? "eraser-mode" : ["rectangle", "circle", "line", "pen", "ellipse"].includes(tool) ? "draw-mode" : ""}`}>

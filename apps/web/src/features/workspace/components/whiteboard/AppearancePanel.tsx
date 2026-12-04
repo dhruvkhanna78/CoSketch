@@ -1,9 +1,30 @@
 import { HexColorPicker, HexColorInput } from "react-colorful";
-import { Pipette, Plus } from "lucide-react";
+import { Pipette, Plus, ArrowDownToLine, ArrowDown, ArrowUp, ArrowUpToLine } from "lucide-react";
 import { STROKE_COLORS, BG_COLORS } from "./types";
 import { pickColorFromScreen } from "./utils";
 
-export function AppearancePanel(props: any) {
+interface AppearancePanelProps {
+    activeColorPicker: "stroke" | "fill" | null;
+    setActiveColorPicker: (val: "stroke" | "fill" | null) => void;
+    strokeColor: string;
+    setStrokeColor: (c: string) => void;
+    fillColor: string;
+    setFillColor: (c: string) => void;
+    isFillTransparent: boolean;
+    setIsFillTransparent: (b: boolean) => void;
+    strokeWidth: number;
+    setStrokeWidth: (w: number) => void;
+    strokeStyle: string;
+    setStrokeStyle: (s: string) => void;
+    opacity: number;
+    setOpacity: (o: number) => void;
+
+    // Naye props Layers ke liye
+    selectedIds: string[];
+    onLayerAction: (action: "bringToFront" | "sendToBack" | "bringForward" | "sendBackward") => void;
+}
+
+export function AppearancePanel(props: AppearancePanelProps) {
     return (
         <div className="appearance-panel">
             {/* STROKE */}
@@ -107,25 +128,18 @@ export function AppearancePanel(props: any) {
             <div className="appearance-section">
                 <span className="appearance-label">Stroke style</span>
                 <div className="button-group">
-                    {/* Solid */}
                     <button className={`icon-toggle ${props.strokeStyle === "solid" ? "active" : ""}`} onClick={() => props.setStrokeStyle("solid")}>
                         <svg width="16" height="16" viewBox="0 0 16 16">
                             <path d="M2 8h12" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
                         </svg>
                     </button>
-
-                    {/* Dashed */}
                     <button className={`icon-toggle ${props.strokeStyle === "dashed" ? "active" : ""}`} onClick={() => props.setStrokeStyle("dashed")}>
                         <svg width="16" height="16" viewBox="0 0 16 16">
-                            {/* 3 separate distinct dashes */}
                             <path d="M2 8h3 M7 8h3 M12 8h2" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
                         </svg>
                     </button>
-
-                    {/* Dotted */}
                     <button className={`icon-toggle ${props.strokeStyle === "dotted" ? "active" : ""}`} onClick={() => props.setStrokeStyle("dotted")}>
                         <svg width="16" height="16" viewBox="0 0 16 16">
-                            {/* 4 separate dots (zero-length paths with round caps) */}
                             <path d="M2 8h0 M6 8h0 M10 8h0 M14 8h0" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
                         </svg>
                     </button>
@@ -147,6 +161,45 @@ export function AppearancePanel(props: any) {
                         <span>0</span>
                         <span>{props.opacity}</span>
                     </div>
+                </div>
+            </div>
+
+            {/* LAYERS (NEW) */}
+            <div className="appearance-section">
+                <span className="appearance-label">Layers</span>
+                <div className="button-group">
+                    <button
+                        className="icon-toggle"
+                        disabled={props.selectedIds.length === 0}
+                        onClick={() => props.onLayerAction("sendToBack")}
+                        title="Send to back"
+                    >
+                        <ArrowDownToLine size={18} />
+                    </button>
+                    <button
+                        className="icon-toggle"
+                        disabled={props.selectedIds.length === 0}
+                        onClick={() => props.onLayerAction("sendBackward")}
+                        title="Send backward"
+                    >
+                        <ArrowDown size={18} />
+                    </button>
+                    <button
+                        className="icon-toggle"
+                        disabled={props.selectedIds.length === 0}
+                        onClick={() => props.onLayerAction("bringForward")}
+                        title="Bring forward"
+                    >
+                        <ArrowUp size={18} />
+                    </button>
+                    <button
+                        className="icon-toggle"
+                        disabled={props.selectedIds.length === 0}
+                        onClick={() => props.onLayerAction("bringToFront")}
+                        title="Bring to front"
+                    >
+                        <ArrowUpToLine size={18} />
+                    </button>
                 </div>
             </div>
         </div>
