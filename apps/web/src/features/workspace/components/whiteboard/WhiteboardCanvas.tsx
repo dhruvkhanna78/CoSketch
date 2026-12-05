@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useLayoutEffect } from "react";
-import { Stage, Layer, Rect, Circle as KonvaCircle, Ellipse as KonvaEllipse, Line as KonvaLine, Transformer } from "react-konva";
+import { Stage, Layer, Rect, Circle as KonvaCircle, Ellipse as KonvaEllipse, Line as KonvaLine, Text as KonvaText } from "react-konva";
 import Konva from "konva";
 import { CanvasShape, CanvasPosition, ViewState, MIN_SCALE, MAX_SCALE } from "./types";
+import { SelectionOverlay } from "./SelectionOverlay";
 
 interface Props {
     view: ViewState;
@@ -20,17 +21,20 @@ interface Props {
 }
 
 const getDash = (style?: string) => (style === "dashed" ? [10, 10] : style === "dotted" ? [2, 6] : undefined);
-
-// Invisible-but-hittable fill so shapes with no fill still receive clicks inside
 const HIT_FILL = "rgba(0,0,0,0.001)";
+
+const rotatePoint = (p: CanvasPosition, deg: number): CanvasPosition => {
+    const r = (deg * Math.PI) / 180;
+    return { x: p.x * Math.cos(r) - p.y * Math.sin(r), y: p.x * Math.sin(r) + p.y * Math.cos(r) };
+};
 
 export function WhiteboardCanvas(props: Props) {
     const { view, setView, shapes, setShapes, tool, fillColor, strokeColor, strokeWidth, strokeStyle, isFillTransparent, selectedIds, setSelectedIds } = props;
 
     const containerRef = useRef<HTMLDivElement>(null);
-    const trRef = useRef<Konva.Transformer>(null);
     const stageRef = useRef<Konva.Stage>(null);
 
+    const [editingText, setEditingText] = useState<{ x: number, y: number, value: string, id?: string } | null>(null);
     const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
     const [draftShape, setDraftShape] = useState<CanvasShape | null>(null);
     const [selectionBox, setSelectionBox] = useState<{ x: number, y: number, width: number, height: number } | null>(null);
@@ -40,10 +44,11 @@ export function WhiteboardCanvas(props: Props) {
     const isErasingRef = useRef(false);
     const isSelectingRef = useRef(false);
 
-    // Manual drag state — snapshots shapes on mousedown so we can move all of them together
     const dragStateRef = useRef<{
         startPointer: CanvasPosition;
         snapshot: CanvasShape[];
+        dx: number;
+        dy: number;
     } | null>(null);
 
     useEffect(() => {
@@ -56,26 +61,15 @@ export function WhiteboardCanvas(props: Props) {
         return () => observer.disconnect();
     }, []);
 
-    // Attach Transformer to selected nodes
-    useLayoutEffect(() => {
-        if (trRef.current && stageRef.current) {
-            const nodes = selectedIds.map(id => stageRef.current?.findOne(`#${id}`)).filter(Boolean) as Konva.Node[];
-            trRef.current.nodes(nodes);
-            trRef.current.getLayer()?.batchDraw();
-        }
-    }, [selectedIds, shapes, tool, canvasSize]);
-
     const setCursor = (cursor: string) => {
         const container = stageRef.current?.container();
         if (container) container.style.cursor = cursor;
     };
 
-    // Clear the move cursor when switching tools
     useEffect(() => {
         if (tool !== "select") setCursor("");
     }, [tool]);
 
-    // Is the screen point inside the bounding box around the current selection?
     const isInsideSelection = (point: CanvasPosition) => {
         const stage = stageRef.current;
         if (!stage) return false;
@@ -91,9 +85,9 @@ export function WhiteboardCanvas(props: Props) {
         );
     };
 
-    // Four-directional "move" cursor whenever pressing here would move something
     const updateCursor = (evt: MouseEvent) => {
         const stage = stageRef.current;
+        if (tool === "text") return setCursor("text");
         if (!stage) return;
         if (tool !== "select") return setCursor("");
         if (dragStateRef.current) return setCursor("move");
@@ -106,9 +100,18 @@ export function WhiteboardCanvas(props: Props) {
         setCursor(movable ? "move" : "");
     };
 
+    const setHitTesting = (enabled: boolean) => {
+        const layer = stageRef.current?.getLayers()[0];
+        if (!layer || layer.listening() === enabled) return;
+        layer.listening(enabled);
+        if (enabled) layer.draw();
+    };
+
     const startDrag = (pointer: CanvasPosition, ids: string[]) => {
         dragStateRef.current = {
             startPointer: pointer,
+            dx: 0,
+            dy: 0,
             snapshot: shapes
                 .filter(s => ids.includes(s.id))
                 .map(s => {
@@ -118,6 +121,26 @@ export function WhiteboardCanvas(props: Props) {
                 }),
         };
         setCursor("move");
+    };
+
+    const commitDrag = ({ snapshot, dx, dy }: { snapshot: CanvasShape[]; dx: number; dy: number }) => {
+        if (dx === 0 && dy === 0) return;
+        const moved = new Map(snapshot.map(s => [s.id, s]));
+        snapshot.forEach(s => {
+            if (s.type === "line" || s.type === "path") stageRef.current?.findOne(`#${s.id}`)?.position({ x: 0, y: 0 });
+        });
+        setShapes((current) =>
+            current.map((s) => {
+                const snap = moved.get(s.id);
+                if (!snap) return s;
+                if (snap.type === "line" || snap.type === "path") {
+                    const d = rotatePoint({ x: dx, y: dy }, -(snap.rotation || 0));
+                    const points = snap.points.map((p, i) => (i % 2 === 0 ? p + d.x : p + d.y));
+                    return { ...s, points } as CanvasShape;
+                }
+                return { ...s, x: (snap as any).x + dx, y: (snap as any).y + dy } as CanvasShape; // ✅ Fixed TS error
+            })
+        );
     };
 
     const zoomAtPoint = (nextScale: number, point: CanvasPosition) => {
@@ -147,7 +170,24 @@ export function WhiteboardCanvas(props: Props) {
         y: (p.y - view.y) / view.scale,
     });
 
-    const isPointInShape = (point: CanvasPosition, shape: CanvasShape, buffer = 10) => {
+    const isPointInShape = (target: CanvasPosition, shape: CanvasShape, buffer = 10) => {
+        // ✅ Text ke liye alag logic
+        if (shape.type === "text") {
+            const width = Math.max(shape.text.length * shape.fontSize * 0.6, 20);
+            const height = shape.fontSize * 1.2;
+            return (
+                target.x >= shape.x - buffer &&
+                target.x <= shape.x + width + buffer &&
+                target.y >= shape.y - buffer &&
+                target.y <= shape.y + height + buffer
+            );
+        }
+
+        // Move the point into the shape's own unrotated space
+        const origin = shape.type === "line" || shape.type === "path" ? { x: 0, y: 0 } : { x: (shape as any).x, y: (shape as any).y };
+        const local = rotatePoint({ x: target.x - origin.x, y: target.y - origin.y }, -(shape.rotation || 0));
+        const point = { x: local.x + origin.x, y: local.y + origin.y };
+
         if (shape.type === "rectangle") return (point.x >= shape.x - buffer && point.x <= shape.x + shape.width + buffer && point.y >= shape.y - buffer && point.y <= shape.y + shape.height + buffer);
         if (shape.type === "circle" || shape.type === "ellipse") {
             const rx = shape.type === "circle" ? shape.radius : shape.radiusX;
@@ -178,19 +218,27 @@ export function WhiteboardCanvas(props: Props) {
     };
 
     const handleMouseDown = (e: any) => {
-        if (e.evt.button !== 0) return; // left button only
+        if (e.evt.button !== 0) return;
 
         const stage = e.target.getStage();
         const clickedOnEmpty = e.target === stage;
 
         if (tool === "eraser") { isErasingRef.current = true; eraseAtPointer(); return; }
 
+        if (tool === "text") {
+            const pointer = stage.getPointerPosition();
+            if (!pointer) return;
+            const world = toWorld(pointer);
+            setEditingText({ x: world.x, y: world.y, value: "" });
+            setSelectedIds([]);
+            return;
+        }
+
         if (tool === "select") {
             const pointer = stage.getPointerPosition();
             if (!pointer) return;
 
             if (clickedOnEmpty) {
-                // Pressing inside the selection box (but not on a stroke) moves the selection
                 if (!e.evt.shiftKey && isInsideSelection(pointer)) {
                     startDrag(pointer, selectedIds);
                     return;
@@ -203,7 +251,6 @@ export function WhiteboardCanvas(props: Props) {
             } else {
                 const shapeId = e.target.id();
                 if (shapeId) {
-                    // Determine the selection after this click
                     let nextSelection: string[];
                     if (e.evt.shiftKey) {
                         nextSelection = selectedIds.includes(shapeId)
@@ -217,7 +264,6 @@ export function WhiteboardCanvas(props: Props) {
                         nextSelection = selectedIds;
                     }
 
-                    // Start manual drag (not when shift-click just deselected this shape)
                     if (nextSelection.includes(shapeId)) startDrag(pointer, nextSelection);
                 }
             }
@@ -246,32 +292,19 @@ export function WhiteboardCanvas(props: Props) {
         stage.setPointersPositions(evt);
         updateCursor(evt);
 
-        // Manual dragging takes priority
         if (tool === "select" && dragStateRef.current) {
             const pointer = stage.getPointerPosition();
             if (!pointer) return;
             const drag = dragStateRef.current;
-            const dx = (pointer.x - drag.startPointer.x) / view.scale;
-            const dy = (pointer.y - drag.startPointer.y) / view.scale;
+            drag.dx = (pointer.x - drag.startPointer.x) / view.scale;
+            drag.dy = (pointer.y - drag.startPointer.y) / view.scale;
 
-            setShapes((current) =>
-                current.map((s) => {
-                    const snap = drag.snapshot.find(x => x.id === s.id);
-                    if (!snap) return s;
-
-                    if ((snap.type === "rectangle" || snap.type === "circle" || snap.type === "ellipse") && (s.type === "rectangle" || s.type === "circle" || s.type === "ellipse")) {
-                        return { ...s, x: snap.x + dx, y: snap.y + dy };
-                    }
-                    if (snap.type === "line" && s.type === "line") {
-                        const [x1, y1, x2, y2] = snap.points;
-                        return { ...s, points: [x1 + dx, y1 + dy, x2 + dx, y2 + dy] as [number, number, number, number] };
-                    }
-                    if (snap.type === "path" && s.type === "path") {
-                        return { ...s, points: snap.points.map((p, i) => (i % 2 === 0 ? p + dx : p + dy)) };
-                    }
-                    return s;
-                })
-            );
+            setHitTesting(false);
+            for (const snap of drag.snapshot) {
+                const node = stage.findOne(`#${snap.id}`);
+                if (snap.type === "line" || snap.type === "path") node?.position({ x: drag.dx, y: drag.dy });
+                else node?.position({ x: (snap as any).x + drag.dx, y: (snap as any).y + drag.dy });
+            }
             return;
         }
 
@@ -304,19 +337,21 @@ export function WhiteboardCanvas(props: Props) {
 
     const handleMouseUp = (evt: PointerEvent) => {
         isErasingRef.current = false;
+
         if (dragStateRef.current) {
+            commitDrag(dragStateRef.current);
             dragStateRef.current = null;
+            setHitTesting(true);
             updateCursor(evt);
         }
 
         if (tool === "select" && isSelectingRef.current && selectionBox) {
             isSelectingRef.current = false;
             const newSelected = shapes.filter(shape => {
-                const sx = shape.type === "rectangle" ? shape.x : (shape.type === "circle" || shape.type === "ellipse") ? shape.x - (shape.type === "circle" ? shape.radius : shape.radiusX) : shape.points[0]!;
-                const sy = shape.type === "rectangle" ? shape.y : (shape.type === "circle" || shape.type === "ellipse") ? shape.y - (shape.type === "circle" ? shape.radius : shape.radiusY) : shape.points[1]!;
-                const sw = shape.type === "rectangle" ? shape.width : (shape.type === "circle" ? shape.radius * 2 : (shape.type === "ellipse" ? shape.radiusX * 2 : Math.abs(shape.points[2]! - shape.points[0]!)));
-                const sh = shape.type === "rectangle" ? shape.height : (shape.type === "circle" ? shape.radius * 2 : (shape.type === "ellipse" ? shape.radiusY * 2 : Math.abs(shape.points[3]! - shape.points[1]!)));
-                return (sx < selectionBox.x + selectionBox.width && sx + sw > selectionBox.x && sy < selectionBox.y + selectionBox.height && sy + sh > selectionBox.y);
+                const stage = stageRef.current;
+                const box = stage?.findOne(`#${shape.id}`)?.getClientRect({ relativeTo: stage, skipShadow: true });
+                if (!box) return false;
+                return (box.x < selectionBox.x + selectionBox.width && box.x + box.width > selectionBox.x && box.y < selectionBox.y + selectionBox.height && box.y + box.height > selectionBox.y);
             }).map(s => s.id);
 
             setSelectedIds(prev => evt.shiftKey ? Array.from(new Set([...prev, ...newSelected])) : newSelected);
@@ -335,7 +370,7 @@ export function WhiteboardCanvas(props: Props) {
                 else if (prev.type === "circle") isValid = prev.radius > 2;
                 else if (prev.type === "ellipse") isValid = prev.radiusX > 2 && prev.radiusY > 2;
                 else if (prev.type === "path") isValid = prev.points.length > 4;
-                else { const [x1, y1, x2, y2] = prev.points; isValid = Math.hypot(x2 - x1, y2 - y1) > 2; }
+                else if (prev.type === "line") { const [x1, y1, x2, y2] = prev.points; isValid = Math.hypot(x2 - x1, y2 - y1) > 2; }
 
                 if (isValid) {
                     setShapes((current) => current.some((s) => s.id === prev.id) ? current : [...current, prev]);
@@ -345,7 +380,6 @@ export function WhiteboardCanvas(props: Props) {
         });
     };
 
-    // Track move/release on the window, so a drag isn't cut off when the pointer leaves a shape or the canvas
     const pointerHandlersRef = useRef({ move: handleMouseMove, up: handleMouseUp });
     useLayoutEffect(() => {
         pointerHandlersRef.current = { move: handleMouseMove, up: handleMouseUp };
@@ -364,86 +398,34 @@ export function WhiteboardCanvas(props: Props) {
         };
     }, []);
 
-    // Fires once per transformed node
-    const handleTransformEnd = (e: any) => {
-        const node = e.target as Konva.Node;
-        const id = node.id();
+    const selected = shapes.filter(s => selectedIds.includes(s.id));
 
-        // Read node values BEFORE resetting
-        const x = node.x(), y = node.y();
-        const scaleX = node.scaleX(), scaleY = node.scaleY();
-        const rotation = node.rotation();
-        const matrix = node.getTransform().copy();
-        const isLinear = node.getClassName() === "Line";
-
-        // Reset scale (but NOT position/rotation yet)
-        node.setAttrs({ scaleX: 1, scaleY: 1, skewX: 0, skewY: 0 });
-        if (isLinear) node.setAttrs({ x: 0, y: 0, rotation: 0 });
-
-        // Define bake function for lines/paths
-        const bake = (points: number[]) => {
-            const out: number[] = [];
-            for (let i = 0; i < points.length; i += 2) {
-                const p = matrix.point({ x: points[i]!, y: points[i + 1]! });
-                out.push(p.x, p.y);
-            }
-            return out;
-        };
-
+    useEffect(() => {
+        if (selectedIds.length === 0) return;
+        const currentFill = isFillTransparent ? "" : fillColor;
         setShapes((current) =>
-            current.map((s) => {
-                if (s.id !== id) return s;
-
-                if (s.type === "rectangle") {
-                    return {
-                        ...s,
-                        x,
-                        y,
-                        width: Math.max(5, s.width * scaleX),
-                        height: Math.max(5, s.height * scaleY),
-                        rotation,
-                    };
+            current.map((shape) => {
+                if (selectedIds.includes(shape.id)) {
+                    if (shape.type === "line" || shape.type === "path") {
+                        return { ...shape, stroke: strokeColor };
+                    }
+                    if (shape.type === "text") {
+                        return { ...shape, fill: strokeColor }; // Text uses fill for color
+                    }
+                    return { ...shape, fill: currentFill, stroke: strokeColor };
                 }
-                if (s.type === "circle") {
-                    return {
-                        ...s,
-                        x,
-                        y,
-                        radius: Math.max(2, s.radius * Math.max(scaleX, scaleY)),
-                        rotation,
-                    };
-                }
-                if (s.type === "ellipse") {
-                    return {
-                        ...s,
-                        x,
-                        y,
-                        radiusX: Math.max(2, s.radiusX * scaleX),
-                        radiusY: Math.max(2, s.radiusY * scaleY),
-                        rotation,
-                    };
-                }
-
-                // Lines & paths: bake transform into points, reset position/rotation
-                if (s.type === "line") {
-                    return { ...s, points: bake(s.points) as [number, number, number, number], rotation: 0 };
-                }
-                return { ...s, points: bake(s.points), rotation: 0 };
+                return shape;
             })
         );
-    };
-    // Layers
+    }, [fillColor, strokeColor, isFillTransparent, selectedIds, setShapes]);
+
     const handleLayerAction = (action: "bringToFront" | "sendToBack" | "bringForward" | "sendBackward") => {
         if (selectedIds.length === 0) return;
-
         setShapes(prev => {
             const selected = prev.filter(s => selectedIds.includes(s.id));
             const others = prev.filter(s => !selectedIds.includes(s.id));
-
             if (action === "bringToFront") return [...others, ...selected];
             if (action === "sendToBack") return [...selected, ...others];
-
-            // One-step forward/backward
             const next = [...prev];
             if (action === "sendBackward") {
                 for (let i = 1; i < next.length; i++) {
@@ -468,76 +450,143 @@ export function WhiteboardCanvas(props: Props) {
         });
     };
 
-
     return (
-        <div ref={containerRef} className={`editor-canvas ${tool === "hand" ? "pan-mode" : tool === "eraser" ? "eraser-mode" : ["rectangle", "circle", "line", "pen", "ellipse"].includes(tool) ? "draw-mode" : ""}`}>
+        <div ref={containerRef} className={`editor-canvas ${tool === "hand" ? "pan-mode" : tool === "eraser" ? "eraser-mode" : ["rectangle", "circle", "line", "pen", "ellipse", "text"].includes(tool) ? "draw-mode" : ""}`}>
             {canvasSize.width > 0 && canvasSize.height > 0 && (
-                <Stage
-                    ref={stageRef} width={canvasSize.width} height={canvasSize.height}
-                    scaleX={view.scale} scaleY={view.scale} x={view.x} y={view.y}
-                    draggable={tool === "hand"}
-                    onDragMove={(e) => { if (e.target === e.target.getStage()) setView((v) => ({ ...v, x: e.target.x(), y: e.target.y() })); }}
-                    onWheel={handleWheel} onMouseDown={handleMouseDown}
-                >
-                    <Layer>
-                        {shapes.map((shape) => {
-                            const isSelected = selectedIds.includes(shape.id);
+                <div style={{ position: "relative", width: canvasSize.width, height: canvasSize.height }}>
+                    <Stage
+                        ref={stageRef} width={canvasSize.width} height={canvasSize.height}
+                        scaleX={view.scale} scaleY={view.scale} x={view.x} y={view.y}
+                        draggable={tool === "hand"}
+                        onDragMove={(e) => { if (e.target === e.target.getStage()) setView((v) => ({ ...v, x: e.target.x(), y: e.target.y() })); }}
+                        onWheel={handleWheel} onMouseDown={handleMouseDown}
+                    >
+                        <Layer>
+                            {shapes.map((shape) => {
+                                const commonProps = {
+                                    id: shape.id,
+                                    hitStrokeWidth: 20,
+                                    perfectDrawEnabled: false,
+                                    draggable: false,
+                                    listening: true,
+                                    stroke: shape.stroke,
+                                };
 
-                            const commonProps = {
-                                id: shape.id,
-                                hitStrokeWidth: 20,
-                                perfectDrawEnabled: false,
-                                draggable: false, // manual dragging only
-                                listening: true,
-                                onTransformEnd: handleTransformEnd,
-                                stroke: isSelected ? "#5268d9" : shape.stroke,
-                            };
+                                if (shape.type === "rectangle")
+                                    return <Rect key={shape.id} {...commonProps} x={shape.x} y={shape.y} width={shape.width} height={shape.height} fill={shape.fill || HIT_FILL} strokeWidth={shape.strokeWidth} dash={getDash(shape.strokeStyle)} lineCap="round" lineJoin="round" cornerRadius={8} rotation={shape.rotation || 0} />;
 
-                            if (shape.type === "rectangle")
-                                return <Rect key={shape.id} {...commonProps} x={shape.x} y={shape.y} width={shape.width} height={shape.height} fill={shape.fill || HIT_FILL} strokeWidth={shape.strokeWidth} dash={getDash(shape.strokeStyle)} lineCap="round" lineJoin="round" cornerRadius={8} rotation={shape.rotation || 0} />;
+                                if (shape.type === "circle")
+                                    return <KonvaEllipse key={shape.id} {...commonProps} x={shape.x} y={shape.y} radiusX={shape.radius} radiusY={shape.radius} fill={shape.fill || HIT_FILL} strokeWidth={shape.strokeWidth} dash={getDash(shape.strokeStyle)} lineCap="round" lineJoin="round" rotation={shape.rotation || 0} />;
 
-                            if (shape.type === "circle")
-                                return <KonvaCircle key={shape.id} {...commonProps} x={shape.x} y={shape.y} radius={shape.radius} fill={shape.fill || HIT_FILL} strokeWidth={shape.strokeWidth} dash={getDash(shape.strokeStyle)} lineCap="round" lineJoin="round" rotation={shape.rotation || 0} />;
+                                if (shape.type === "ellipse")
+                                    return <KonvaEllipse key={shape.id} {...commonProps} x={shape.x} y={shape.y} radiusX={shape.radiusX} radiusY={shape.radiusY} fill={shape.fill || HIT_FILL} strokeWidth={shape.strokeWidth} dash={getDash(shape.strokeStyle)} lineCap="round" lineJoin="round" rotation={shape.rotation || 0} />;
 
-                            if (shape.type === "ellipse")
-                                return <KonvaEllipse key={shape.id} {...commonProps} x={shape.x} y={shape.y} radiusX={shape.radiusX} radiusY={shape.radiusY} fill={shape.fill || HIT_FILL} strokeWidth={shape.strokeWidth} dash={getDash(shape.strokeStyle)} lineCap="round" lineJoin="round" rotation={shape.rotation || 0} />;
+                                if (shape.type === "path")
+                                    return <KonvaLine key={shape.id} {...commonProps} x={0} y={0} points={shape.points} strokeWidth={shape.strokeWidth} dash={getDash(shape.strokeStyle)} lineCap="round" lineJoin="round" tension={0.5} rotation={shape.rotation || 0} />;
 
-                            // Lines & paths: node at origin, points are absolute world coords
-                            if (shape.type === "path")
-                                return <KonvaLine key={shape.id} {...commonProps} x={0} y={0} points={shape.points} strokeWidth={shape.strokeWidth} dash={getDash(shape.strokeStyle)} lineCap="round" lineJoin="round" tension={0.5} rotation={shape.rotation || 0} />;
+                                if (shape.type === "text") {
+                                    return (
+                                        <KonvaText
+                                            key={shape.id}
+                                            {...commonProps}
+                                            x={shape.x}
+                                            y={shape.y}
+                                            text={shape.text}
+                                            fontSize={shape.fontSize || 20}
+                                            fill={shape.fill || "#000000"}
+                                            stroke={undefined} // Ensure no stroke
+                                            rotation={shape.rotation || 0}
+                                            visible={editingText?.id !== shape.id}
+                                            onDblClick={() => setEditingText({ x: shape.x, y: shape.y, value: shape.text, id: shape.id })}
+                                            onDblTap={() => setEditingText({ x: shape.x, y: shape.y, value: shape.text, id: shape.id })}
+                                        />
+                                    );
+                                }
 
-                            return <KonvaLine key={shape.id} {...commonProps} x={0} y={0} points={shape.points} strokeWidth={shape.strokeWidth} dash={getDash(shape.strokeStyle)} lineCap="round" lineJoin="round" rotation={shape.rotation || 0} />;
-                        })}
+                                return <KonvaLine key={shape.id} {...commonProps} x={0} y={0} points={shape.points} strokeWidth={shape.strokeWidth} dash={getDash(shape.strokeStyle)} lineCap="round" lineJoin="round" rotation={shape.rotation || 0} />;
+                            })}
 
-                        {/* Draft Shapes */}
-                        {draftShape && (() => {
-                            if (draftShape.type === "rectangle") return <Rect x={draftShape.x} y={draftShape.y} width={draftShape.width} height={draftShape.height} fill={draftShape.fill || HIT_FILL} stroke={draftShape.stroke} strokeWidth={draftShape.strokeWidth} dash={getDash(draftShape.strokeStyle)} lineCap="round" lineJoin="round" cornerRadius={8} perfectDrawEnabled={false} />;
-                            if (draftShape.type === "circle") return <KonvaCircle x={draftShape.x} y={draftShape.y} radius={draftShape.radius} fill={draftShape.fill || HIT_FILL} stroke={draftShape.stroke} strokeWidth={draftShape.strokeWidth} dash={getDash(draftShape.strokeStyle)} lineCap="round" lineJoin="round" perfectDrawEnabled={false} />;
-                            if (draftShape.type === "ellipse") return <KonvaEllipse x={draftShape.x} y={draftShape.y} radiusX={draftShape.radiusX} radiusY={draftShape.radiusY} fill={draftShape.fill || HIT_FILL} stroke={draftShape.stroke} strokeWidth={draftShape.strokeWidth} dash={getDash(draftShape.strokeStyle)} lineCap="round" lineJoin="round" perfectDrawEnabled={false} />;
-                            if (draftShape.type === "path") return <KonvaLine x={0} y={0} points={draftShape.points} stroke={draftShape.stroke} strokeWidth={draftShape.strokeWidth} dash={getDash(draftShape.strokeStyle)} lineCap="round" lineJoin="round" tension={0.5} perfectDrawEnabled={false} />;
-                            return <KonvaLine x={0} y={0} points={draftShape.points} stroke={draftShape.stroke} strokeWidth={draftShape.strokeWidth} dash={getDash(draftShape.strokeStyle)} lineCap="round" lineJoin="round" perfectDrawEnabled={false} />;
-                        })()}
+                            {/* Draft Shapes */}
+                            {draftShape && (() => {
+                                if (draftShape.type === "rectangle") return <Rect x={draftShape.x} y={draftShape.y} width={draftShape.width} height={draftShape.height} fill={draftShape.fill || HIT_FILL} stroke={draftShape.stroke} strokeWidth={draftShape.strokeWidth} dash={getDash(draftShape.strokeStyle)} lineCap="round" lineJoin="round" cornerRadius={8} perfectDrawEnabled={false} />;
 
-                        {/* Marquee Selection Box */}
-                        {selectionBox && (
-                            <Rect x={selectionBox.x} y={selectionBox.y} width={selectionBox.width} height={selectionBox.height} fill="rgba(82, 104, 217, 0.1)" stroke="#5268d9" strokeWidth={1 / view.scale} perfectDrawEnabled={false} />
-                        )}
+                                if (draftShape.type === "circle") return <KonvaCircle x={draftShape.x} y={draftShape.y} radius={draftShape.radius} fill={draftShape.fill || HIT_FILL} stroke={draftShape.stroke} strokeWidth={draftShape.strokeWidth} dash={getDash(draftShape.strokeStyle)} lineCap="round" lineJoin="round" perfectDrawEnabled={false} />;
 
-                        {/* Transformer */}
-                        {tool === "select" && selectedIds.length > 0 && (
-                            <Transformer
-                                ref={trRef}
-                                boundBoxFunc={(oldBox, newBox) => newBox.width < 5 || newBox.height < 5 ? oldBox : newBox}
-                                rotateEnabled={true}
-                                enabledAnchors={[
-                                    "top-left", "top-center", "top-right",
-                                    "middle-left", "middle-right",
-                                    "bottom-left", "bottom-center", "bottom-right"
-                                ]}
-                            />
-                        )}
-                    </Layer>
-                </Stage>
+                                if (draftShape.type === "ellipse") return <KonvaEllipse x={draftShape.x} y={draftShape.y} radiusX={draftShape.radiusX} radiusY={draftShape.radiusY} fill={draftShape.fill || HIT_FILL} stroke={draftShape.stroke} strokeWidth={draftShape.strokeWidth} dash={getDash(draftShape.strokeStyle)} lineCap="round" lineJoin="round" perfectDrawEnabled={false} />;
+
+                                // ✅ Yahan path ke liye type assertion lagaya
+                                if (draftShape.type === "path") return <KonvaLine x={0} y={0} points={draftShape.points} stroke={draftShape.stroke} strokeWidth={draftShape.strokeWidth} dash={getDash(draftShape.strokeStyle)} lineCap="round" lineJoin="round" tension={0.5} perfectDrawEnabled={false} />;
+
+                                // ✅ Yahan line ke liye type assertion lagaya (TextShape ko yahan aane se rokne ke liye)
+                                if (draftShape.type === "line") return <KonvaLine x={0} y={0} points={draftShape.points} stroke={draftShape.stroke} strokeWidth={draftShape.strokeWidth} dash={getDash(draftShape.strokeStyle)} lineCap="round" lineJoin="round" perfectDrawEnabled={false} />;
+
+                                return null; // Kuch aur ho toh null return kardo
+                            })()}
+
+                            {selectionBox && (
+                                <Rect x={selectionBox.x} y={selectionBox.y} width={selectionBox.width} height={selectionBox.height} fill="rgba(82, 104, 217, 0.1)" stroke="#5268d9" strokeWidth={1 / view.scale} perfectDrawEnabled={false} />
+                            )}
+
+                        </Layer>
+                    </Stage>
+                    {tool === "select" && (
+                        <SelectionOverlay key={selectedIds.join()} stageRef={stageRef} view={view} width={canvasSize.width} height={canvasSize.height} shapes={selected} setShapes={setShapes} />
+                    )}
+                    {editingText && (
+                        <textarea
+                            autoFocus
+                            value={editingText.value}
+                            onChange={(e) => setEditingText({ ...editingText, value: e.target.value })}
+                            onBlur={() => {
+                                if (editingText.value.trim()) {
+                                    if (editingText.id) {
+                                        setShapes(prev => prev.map(s => s.id === editingText.id ? { ...s, text: editingText.value } : s));
+                                    } else {
+                                        setShapes(prev => [...prev, {
+                                            id: crypto.randomUUID(),
+                                            type: "text",
+                                            x: editingText.x,
+                                            y: editingText.y,
+                                            text: editingText.value,
+                                            fontSize: 20,
+                                            fill: strokeColor,
+                                            stroke: "transparent",
+                                            strokeWidth: 0,
+                                            strokeStyle: "solid"
+                                        }]);
+                                    }
+                                } else if (editingText.id) {
+                                    setShapes(prev => prev.filter(s => s.id !== editingText.id));
+                                }
+                                setEditingText(null);
+                            }}
+                            onKeyDown={(e) => {
+                                if (e.key === "Escape") {
+                                    setEditingText(null);
+                                }
+                            }}
+                            style={{
+                                position: "absolute",
+                                left: editingText.x * view.scale + view.x,
+                                top: editingText.y * view.scale + view.y,
+                                width: Math.max(100, (editingText.value.length * 10) * view.scale) + "px",
+                                minHeight: "30px",
+                                background: "transparent",
+                                border: `1.5px dashed #4f6bed`,
+                                outline: "none",
+                                resize: "none",
+                                overflow: "hidden",
+                                fontFamily: "sans-serif",
+                                fontSize: `${20 * view.scale}px`,
+                                color: strokeColor,
+                                padding: "0",
+                                margin: "0",
+                                lineHeight: 1.2,
+                                zIndex: 100
+                            }}
+                        />
+                    )}
+                </div>
             )}
         </div>
     );
