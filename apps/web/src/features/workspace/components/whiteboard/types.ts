@@ -47,26 +47,40 @@ export interface EllipseShape {
 export interface LineShape {
     id: string;
     type: "line";
-    points: [number, number, number, number]; // Start X, Start Y, End X, End Y
+    points: [number, number, number, number];
     stroke: string;
     strokeWidth: number;
     strokeStyle?: string;
     rotation?: number;
 }
 
-// ADD THIS NEW INTERFACE FOR THE PEN TOOL
 export interface PathShape {
     id: string;
     type: "path";
-    points: number[]; // Array of multiple points [x1, y1, x2, y2, x3, y3...]
+    points: number[];
     stroke: string;
     strokeWidth: number;
     strokeStyle?: string;
     rotation?: number;
 }
 
-// UPDATE THIS TO INCLUDE PathShape
-export type CanvasShape = RectangleShape | CircleShape | EllipseShape | LineShape | PathShape;
+// ✅ Added TextShape
+export interface TextShape {
+    id: string;
+    type: "text";
+    x: number;
+    y: number;
+    text: string;
+    fontSize: number;
+    fill: string;
+    stroke: string;
+    strokeWidth: number;
+    strokeStyle?: string;
+    rotation?: number;
+}
+
+// ✅ Updated CanvasShape
+export type CanvasShape = RectangleShape | CircleShape | EllipseShape | LineShape | PathShape | TextShape;
 
 export interface ViewState {
     scale: number;
