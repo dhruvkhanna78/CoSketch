@@ -25,6 +25,8 @@ interface AppearancePanelProps {
 }
 
 export function AppearancePanel(props: AppearancePanelProps) {
+    const opacityPercent = Math.round(props.opacity * 100);
+
     return (
         <div className="appearance-panel">
             {/* STROKE */}
@@ -152,14 +154,14 @@ export function AppearancePanel(props: AppearancePanelProps) {
                 <div className="slider-container">
                     <input
                         type="range" min="0" max="100"
-                        value={props.opacity}
-                        onChange={(e) => props.setOpacity(Number(e.target.value))}
+                        value={opacityPercent}
+                        onChange={(e) => props.setOpacity(Number(e.target.value) / 100)}
                         className="opacity-slider"
-                        style={{ background: `linear-gradient(to right, #5b21b6 ${props.opacity}%, #e2e8f0 ${props.opacity}%)` }}
+                        style={{ background: `linear-gradient(to right, #5b21b6 ${opacityPercent}%, #e2e8f0 ${opacityPercent}%)` }}
                     />
                     <div className="slider-labels">
                         <span>0</span>
-                        <span>{props.opacity}</span>
+                        <span>{opacityPercent}%</span>
                     </div>
                 </div>
             </div>

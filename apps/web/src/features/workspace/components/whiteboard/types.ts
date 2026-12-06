@@ -15,6 +15,7 @@ export interface RectangleShape {
     strokeWidth: number;
     strokeStyle?: string;
     rotation?: number;
+    opacity?: number; // <-- YEH ADD KAR
 }
 
 export interface CircleShape {
@@ -28,6 +29,7 @@ export interface CircleShape {
     strokeWidth: number;
     strokeStyle?: string;
     rotation?: number;
+    opacity?: number; // <-- YEH ADD KAR
 }
 
 export interface EllipseShape {
@@ -42,6 +44,7 @@ export interface EllipseShape {
     strokeWidth: number;
     strokeStyle?: string;
     rotation?: number;
+    opacity?: number; // <-- YEH ADD KAR
 }
 
 export interface LineShape {
@@ -52,6 +55,18 @@ export interface LineShape {
     strokeWidth: number;
     strokeStyle?: string;
     rotation?: number;
+    opacity?: number; // <-- YEH ADD KAR
+}
+
+export interface ArrowShape {
+    id: string;
+    type: "arrow";
+    points: [number, number, number, number];
+    stroke: string;
+    strokeWidth: number;
+    strokeStyle?: string;
+    rotation?: number;
+    opacity?: number; // <-- YEH ADD KAR
 }
 
 export interface PathShape {
@@ -62,9 +77,9 @@ export interface PathShape {
     strokeWidth: number;
     strokeStyle?: string;
     rotation?: number;
+    opacity?: number; // <-- YEH ADD KAR
 }
 
-// ✅ Added TextShape
 export interface TextShape {
     id: string;
     type: "text";
@@ -77,10 +92,10 @@ export interface TextShape {
     strokeWidth: number;
     strokeStyle?: string;
     rotation?: number;
+    opacity?: number; // <-- YEH ADD KAR
 }
 
-// ✅ Updated CanvasShape
-export type CanvasShape = RectangleShape | CircleShape | EllipseShape | LineShape | PathShape | TextShape;
+export type CanvasShape = RectangleShape | CircleShape | EllipseShape | LineShape | ArrowShape | PathShape | TextShape;
 
 export interface ViewState {
     scale: number;

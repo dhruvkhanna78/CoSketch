@@ -1,4 +1,4 @@
-import { MousePointer2, Hand, Square, Circle, CircleDashed, Minus, Pencil, Type, Palette, Eraser, Trash2 } from "lucide-react";
+import { MousePointer2, Hand, Square, Circle, CircleDashed, Minus, MoveRight, Pencil, Type, Palette, Eraser, Trash2 } from "lucide-react";
 import { AppearancePanel } from "./AppearancePanel";
 
 interface WhiteboardToolbarProps {
@@ -15,6 +15,7 @@ export function WhiteboardToolbar({ state, selectedIds, onLayerAction, onDelete 
         { id: "rectangle", label: "Rectangle", icon: Square },
         { id: "circle", label: "Circle", icon: Circle },
         { id: "line", label: "Line", icon: Minus },
+        { id: "arrow", label: "Arrow", icon: MoveRight },
         { id: "ellipse", label: "Ellipse", icon: CircleDashed },
         { id: "pen", label: "Draw", icon: Pencil },
         { id: "eraser", label: "Eraser", icon: Eraser },

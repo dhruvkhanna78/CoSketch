@@ -15,18 +15,20 @@ export function WhiteboardEditor({ onHistoryChange }: WhiteboardEditorProps) {
     const [tool, setTool] = useState("select");
 
     // Appearance states
+    const [activeColorPicker, setActiveColorPicker] = useState<"stroke" | "fill" | null>(null);
     const [fillColor, setFillColor] = useState("");
     const [strokeColor, setStrokeColor] = useState("#1e1e1e");
     const [strokeWidth, setStrokeWidth] = useState(2);
     const [strokeStyle, setStrokeStyle] = useState("solid");
     const [isFillTransparent, setIsFillTransparent] = useState(true);
+    const [opacity, setOpacity] = useState(1);
     const [showAppearance, setShowAppearance] = useState(false);
 
     // --- HISTORY LOGIC ---
     const [history, setHistory] = useState<CanvasShape[][]>([[]]);
     const [historyPointer, setHistoryPointer] = useState(0);
     const isUndoRedoRef = useRef(false);
-    const historyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const historyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const updateShapesWithHistory = useCallback((newShapesOrFn: CanvasShape[] | ((prev: CanvasShape[]) => CanvasShape[])) => {
         setShapes((prev) => {
@@ -85,15 +87,14 @@ export function WhiteboardEditor({ onHistoryChange }: WhiteboardEditorProps) {
     // --- CLIPBOARD (COPY/PASTE/DUPLICATE) ---
     const clipboardRef = useRef<CanvasShape[]>([]);
 
-    // Helper function jo kisi bhi shape ko safely shift karega
     const getShiftedShape = (s: CanvasShape): CanvasShape => {
         const newId = crypto.randomUUID();
-        if (s.type === "line" || s.type === "path") {
+        if (s.type === "line" || s.type === "path" || s.type === "arrow") {
             const shift = 20;
-            const newPoints = s.points.map((p, i) => p + (i % 2 === 0 ? shift : shift));
+            const newPoints = s.points.map((p) => p + shift);
             return { ...s, id: newId, points: newPoints } as CanvasShape;
         }
-        return { ...s, id: newId, x: (s as any).x + 20, y: (s as any).y + 20 } as CanvasShape;
+        return { ...s, id: newId, x: s.x + 20, y: s.y + 20 } as CanvasShape;
     };
 
     const copySelection = useCallback(() => {
@@ -121,7 +122,6 @@ export function WhiteboardEditor({ onHistoryChange }: WhiteboardEditorProps) {
             const tag = (e.target as HTMLElement)?.tagName;
             if (tag === "TEXTAREA" || tag === "INPUT") return;
 
-            // Undo / Redo
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
                 e.preventDefault();
                 if (e.shiftKey) redo();
@@ -131,8 +131,6 @@ export function WhiteboardEditor({ onHistoryChange }: WhiteboardEditorProps) {
                 e.preventDefault();
                 redo();
             }
-
-            // Copy / Paste / Duplicate
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
                 e.preventDefault();
                 copySelection();
@@ -145,8 +143,6 @@ export function WhiteboardEditor({ onHistoryChange }: WhiteboardEditorProps) {
                 e.preventDefault();
                 duplicateSelection();
             }
-
-            // Escape to clear selection & switch back to select tool
             if (e.key === "Escape") {
                 setSelectedIds([]);
                 setTool("select");
@@ -155,7 +151,6 @@ export function WhiteboardEditor({ onHistoryChange }: WhiteboardEditorProps) {
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, [undo, redo, copySelection, pasteClipboard, duplicateSelection]);
-    // --- END SHORTCUTS ---
 
     const handleLayerAction = (action: "bringToFront" | "sendToBack" | "bringForward" | "sendBackward") => {
         if (selectedIds.length === 0) return;
@@ -191,9 +186,11 @@ export function WhiteboardEditor({ onHistoryChange }: WhiteboardEditorProps) {
     };
 
     const state = {
-        tool, setTool, fillColor, setFillColor, strokeColor, setStrokeColor,
+        tool, setTool, activeColorPicker, setActiveColorPicker,
+        fillColor, setFillColor, strokeColor, setStrokeColor,
         strokeWidth, setStrokeWidth, strokeStyle, setStrokeStyle,
-        isFillTransparent, setIsFillTransparent, showAppearance, setShowAppearance
+        isFillTransparent, setIsFillTransparent, opacity, setOpacity,
+        showAppearance, setShowAppearance
     };
 
     return (
@@ -216,6 +213,7 @@ export function WhiteboardEditor({ onHistoryChange }: WhiteboardEditorProps) {
                     strokeWidth={strokeWidth}
                     strokeStyle={strokeStyle}
                     isFillTransparent={isFillTransparent}
+                    opacity={opacity}
                     selectedIds={selectedIds}
                     setSelectedIds={setSelectedIds}
                     onLayerAction={handleLayerAction}

@@ -41,7 +41,6 @@ const shapeFrame = (s: CanvasShape): Frame => {
     if (s.type === "circle") return { cx: s.x, cy: s.y, w: s.radius * 2, h: s.radius * 2, angle };
     if (s.type === "ellipse") return { cx: s.x, cy: s.y, w: s.radiusX * 2, h: s.radiusY * 2, angle };
 
-    // Text: asli measured size (canvas ke Konva.Text se match karta hai)
     if (s.type === "text") {
         const { width: w, height: h } = measureText(s.text, s.fontSize || 20);
         const c = add({ x: s.x, y: s.y }, rotate({ x: w / 2, y: h / 2 }, angle));
@@ -57,12 +56,12 @@ const corners = (f: Frame) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) 
 
 const selectionFrame = (shapes: CanvasShape[]): Frame => {
     if (shapes.length === 1) return shapeFrame(shapes[0]!);
-    const e = extent(shapes.flatMap(s => (s.type === "line" || s.type === "path" ? worldPoints(s.points, s.rotation || 0) : corners(shapeFrame(s)))));
+    const e = extent(shapes.flatMap(s => (s.type === "line" || s.type === "path" || s.type === "arrow" ? worldPoints(s.points, s.rotation || 0) : corners(shapeFrame(s)))));
     return { cx: (e.minX + e.maxX) / 2, cy: (e.minY + e.maxY) / 2, w: e.maxX - e.minX, h: e.maxY - e.minY, angle: 0 };
 };
 
 const transformShape = (s: CanvasShape, map: (p: CanvasPosition) => CanvasPosition, angle: number, sx: number, sy: number): CanvasShape => {
-    if (s.type === "line" || s.type === "path") {
+    if (s.type === "line" || s.type === "path" || s.type === "arrow") {
         const points = worldPoints(s.points, s.rotation || 0).flatMap(p => { const q = rotate(map(p), -angle); return [q.x, q.y]; });
         return { ...s, points, rotation: angle } as CanvasShape;
     }
@@ -70,11 +69,9 @@ const transformShape = (s: CanvasShape, map: (p: CanvasPosition) => CanvasPositi
     if (s.type === "text") {
         const f = shapeFrame(s);
         const c = map({ x: f.cx, y: f.cy });
-        // Text hamesha uniform scale hota hai (font size badalta hai)
         const scale = Math.abs(sx - 1) >= Math.abs(sy - 1) ? sx : sy;
         const newFontSize = Math.max(MIN_FONT_SIZE, (s.fontSize || 20) * scale);
         const { width: nw, height: nh } = measureText(s.text, newFontSize);
-        // Rotation ko dhyan mein rakhke top-left origin nikalo
         const origin = sub(c, rotate({ x: nw / 2, y: nh / 2 }, angle));
         return { ...s, x: origin.x, y: origin.y, fontSize: newFontSize, rotation: angle };
     }
@@ -103,7 +100,6 @@ const resizeShapes = (shapes: CanvasShape[], f: Frame, hx: number, hy: number, p
     let sx = hx ? factor((p.x - anchor.x) * hx, spanX, f.w) : 1;
     let sy = hy ? factor((p.y - anchor.y) * hy, spanY, f.h) : 1;
 
-    // Text ho ya multi-select ho ya shift dabaya ho: proportional resize
     const uniform = shapes.length > 1 || mod.shiftKey || shapes.some(s => s.type === "text");
     if (uniform) {
         let s = hx ? sx : sy;
@@ -132,12 +128,12 @@ const rotateShapes = (shapes: CanvasShape[], f: Frame, from: CanvasPosition, to:
     const map = (q: CanvasPosition) => add(center, rotate(sub(q, center), delta));
     return {
         angle: target,
-        shapes: shapes.map(s => transformShape(s, map, s.type === "line" ? 0 : (s.rotation || 0) + delta, 1, 1)),
+        shapes: shapes.map(s => transformShape(s, map, (s.type === "line" || s.type === "arrow") ? 0 : (s.rotation || 0) + delta, 1, 1)),
     };
 };
 
 const moveEnd = (s: CanvasShape, index: 0 | 1, pointer: CanvasPosition, shift: boolean): CanvasShape => {
-    if (s.type !== "line") return s;
+    if (s.type !== "line" && s.type !== "arrow") return s;
     const ends = worldPoints(s.points, s.rotation || 0);
     const fixed = ends[1 - index]!;
     let next = pointer;
@@ -155,9 +151,9 @@ const paint = (stage: Konva.Stage, s: CanvasShape) => {
     const node = stage.findOne(`#${s.id}`);
     if (!node) return;
     const rotation = s.rotation || 0;
-    if (s.type === "line" || s.type === "path") node.setAttrs({ points: s.points, rotation });
+    if (s.type === "line" || s.type === "path" || s.type === "arrow") node.setAttrs({ points: s.points, rotation });
     else if (s.type === "rectangle") node.setAttrs({ x: s.x, y: s.y, width: s.width, height: s.height, rotation });
-    else if (s.type === "text") node.setAttrs({ x: s.x, y: s.y, text: s.text, fontSize: s.fontSize, rotation });
+    else if (s.type === "text") node.setAttrs({ x: s.x, y: s.y, text: s.text, fontSize: s.fontSize, width: measureText(s.text, s.fontSize || 20).width, rotation });
     else node.setAttrs({ x: s.x, y: s.y, radiusX: s.type === "circle" ? s.radius : s.radiusX, radiusY: s.type === "circle" ? s.radius : s.radiusY, rotation });
 };
 
@@ -189,9 +185,9 @@ export function SelectionOverlay({ stageRef, view, width, height, shapes, setSha
         const first = shapes[0];
         const node = first && stageRef.current?.findOne(`#${first.id}`);
         if (!first || !node) return;
-        const linear = first.type === "line" || first.type === "path";
+        const linear = first.type === "line" || first.type === "path" || first.type === "arrow";
         node.on("xChange.selection yChange.selection", () => {
-            if (!stopRef.current) setOffset({ x: node.x() - (linear ? 0 : first.x), y: node.y() - (linear ? 0 : first.y) });
+            if (!stopRef.current) setOffset({ x: node.x() - (linear ? 0 : (first as any).x), y: node.y() - (linear ? 0 : (first as any).y) });
         });
         return () => { node.off(".selection"); };
     }, [shapes[0], key, stageRef]);
@@ -199,7 +195,7 @@ export function SelectionOverlay({ stageRef, view, width, height, shapes, setSha
     const current = preview?.shapes ?? shapes;
     if (!current.length) return null;
 
-    const soloLine = current.length === 1 && current[0]!.type === "line" ? current[0] : null;
+    const soloLine = current.length === 1 && (current[0]!.type === "line" || current[0]!.type === "arrow") ? current[0] : null;
     const frame = preview?.frame ?? selectionFrame(current);
     const toScreen = (p: CanvasPosition) => ({ x: (p.x + offset.x) * view.scale + view.x, y: (p.y + offset.y) * view.scale + view.y });
 
@@ -219,7 +215,7 @@ export function SelectionOverlay({ stageRef, view, width, height, shapes, setSha
         const down = toWorld(event);
         let grab = { x: 0, y: 0 };
         if (handle.kind === "resize") grab = sub(add({ x: f.cx, y: f.cy }, rotate({ x: (handle.hx * f.w) / 2, y: (handle.hy * f.h) / 2 }, f.angle)), down);
-        if (handle.kind === "end" && base[0]!.type === "line") grab = sub(worldPoints(base[0]!.points, base[0]!.rotation || 0)[handle.index]!, down);
+        if (handle.kind === "end" && (base[0]!.type === "line" || base[0]!.type === "arrow")) grab = sub(worldPoints(base[0]!.points, base[0]!.rotation || 0)[handle.index]!, down);
         let result: CanvasShape[] | null = null;
 
         const move = (e: PointerEvent) => {
@@ -273,17 +269,16 @@ export function SelectionOverlay({ stageRef, view, width, height, shapes, setSha
     );
 
     let content: React.ReactNode;
-    if (soloLine && soloLine.type === "line") {
+    if (soloLine && (soloLine.type === "line" || soloLine.type === "arrow")) {
         content = worldPoints(soloLine.points, soloLine.rotation || 0).map((p, i) => dot(toScreen(p), { kind: "end", index: i as 0 | 1 }, "crosshair", `end-${i}`));
     } else {
         const c = toScreen({ x: frame.cx, y: frame.cy });
-        const pad = 4 + (current.length === 1 ? ((current[0]!.type === "text" ? 0 : current[0]!.strokeWidth) * view.scale) / 2 : 0);
+        const pad = 4 + (current.length === 1 ? (((current[0] as any).type === "text" ? 0 : (current[0] as any).strokeWidth) * view.scale) / 2 : 0);
         const hw = (frame.w * view.scale) / 2 + pad, hh = (frame.h * view.scale) / 2 + pad;
         const at = (x: number, y: number) => add(c, rotate({ x, y }, frame.angle));
         const group = current.length > 1;
         const hasText = current.some(s => s.type === "text");
 
-        // Text sirf proportional resize hota hai, isliye uske side handles nahi dikhate
         const sides = group || hasText ? [] : [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([hx, hy]) => {
             const horizontal = hy !== 0;
             const mid = at(hx! * hw, hy! * hh);
