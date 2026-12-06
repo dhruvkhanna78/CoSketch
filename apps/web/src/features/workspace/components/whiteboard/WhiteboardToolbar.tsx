@@ -1,13 +1,14 @@
-import { MousePointer2, Hand, Square, Circle, CircleDashed, Minus, Pencil, Type, Palette, Eraser } from "lucide-react";
+import { MousePointer2, Hand, Square, Circle, CircleDashed, Minus, Pencil, Type, Palette, Eraser, Trash2 } from "lucide-react";
 import { AppearancePanel } from "./AppearancePanel";
 
 interface WhiteboardToolbarProps {
     state: any;
     selectedIds: string[];
     onLayerAction: (action: "bringToFront" | "sendToBack" | "bringForward" | "sendBackward") => void;
+    onDelete: () => void;
 }
 
-export function WhiteboardToolbar({ state, selectedIds, onLayerAction }: WhiteboardToolbarProps) {
+export function WhiteboardToolbar({ state, selectedIds, onLayerAction, onDelete }: WhiteboardToolbarProps) {
     const tools = [
         { id: "select", label: "Select", icon: MousePointer2 },
         { id: "hand", label: "Pan", icon: Hand },
@@ -32,7 +33,9 @@ export function WhiteboardToolbar({ state, selectedIds, onLayerAction }: Whitebo
                     <Icon size={20} />
                 </button>
             ))}
+
             <div className="toolbar-divider" />
+
             <button
                 className={`editor-tool ${state.showAppearance ? "active" : ""}`}
                 title="Appearance Settings"
@@ -40,6 +43,21 @@ export function WhiteboardToolbar({ state, selectedIds, onLayerAction }: Whitebo
             >
                 <Palette size={20} />
             </button>
+
+            <button
+                onClick={onDelete}
+                disabled={!selectedIds || selectedIds.length === 0}
+                className="editor-tool"
+                title="Delete (Del)"
+                style={{
+                    opacity: (!selectedIds || selectedIds.length === 0) ? 0.4 : 1,
+                    cursor: (!selectedIds || selectedIds.length === 0) ? "not-allowed" : "pointer",
+                    color: "#ef4444"
+                }}
+            >
+                <Trash2 size={20} />
+            </button>
+
             {state.showAppearance && (
                 <AppearancePanel
                     {...state}

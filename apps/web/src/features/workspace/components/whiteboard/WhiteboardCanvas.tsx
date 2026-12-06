@@ -3,6 +3,7 @@ import { Stage, Layer, Rect, Circle as KonvaCircle, Ellipse as KonvaEllipse, Lin
 import Konva from "konva";
 import { CanvasShape, CanvasPosition, ViewState, MIN_SCALE, MAX_SCALE } from "./types";
 import { SelectionOverlay } from "./SelectionOverlay";
+import { measureText } from "./textMetrics";
 
 interface Props {
     view: ViewState;
@@ -19,6 +20,8 @@ interface Props {
     setSelectedIds: React.Dispatch<React.SetStateAction<string[]>>;
     onLayerAction?: (action: "bringToFront" | "sendToBack" | "bringForward" | "sendBackward") => void;
 }
+
+type TextShapeType = Extract<CanvasShape, { type: "text" }>;
 
 const getDash = (style?: string) => (style === "dashed" ? [10, 10] : style === "dotted" ? [2, 6] : undefined);
 const HIT_FILL = "rgba(0,0,0,0.001)";
@@ -71,13 +74,112 @@ export function WhiteboardCanvas(props: Props) {
         if (tool !== "select") setCursor("");
     }, [tool]);
 
+    // Textarea open hote hi focus do
     useEffect(() => {
-        if (editingText && textareaRef.current) {
+        if (!editingText) return;
+        const raf = requestAnimationFrame(() => {
             const el = textareaRef.current;
+            if (!el) return;
             el.focus();
             el.setSelectionRange(el.value.length, el.value.length);
-        }
+        });
+        return () => cancelAnimationFrame(raf);
     }, [editingText?.id, editingText !== null]);
+
+    // ---------- TEXT EDITING ----------
+
+    const startEditText = (shape: TextShapeType) => {
+        setSelectedIds([]); // edit ke time selection box hata do
+        setEditingText({
+            x: shape.x,
+            y: shape.y,
+            value: shape.text,
+            id: shape.id,
+            fontSize: shape.fontSize || 20,
+            fill: shape.fill || strokeColor,
+        });
+    };
+
+    const deleteSelected = () => {
+        if (selectedIds.length === 0) return;
+        setShapes(prev => prev.filter(s => !selectedIds.includes(s.id)));
+        setSelectedIds([]);
+    };
+
+    const commitText = () => {
+        const et = editingText;
+        if (!et) return;
+        const val = et.value;
+        if (val.trim()) {
+            if (et.id) {
+                setShapes(prev => prev.map(s => (s.id === et.id ? { ...s, text: val } : s)) as CanvasShape[]);
+                setSelectedIds([et.id]); // edit ke baad wapas select ho jaye
+            } else {
+                setShapes(prev => [...prev, {
+                    id: crypto.randomUUID(),
+                    type: "text",
+                    x: et.x,
+                    y: et.y,
+                    text: val,
+                    fontSize: et.fontSize || 20,
+                    fill: et.fill || strokeColor,
+                    stroke: "transparent",
+                    strokeWidth: 0,
+                    strokeStyle: "solid",
+                    rotation: 0,
+                } as CanvasShape]);
+            }
+        } else if (et.id) {
+            setShapes(prev => prev.filter(s => s.id !== et.id));
+        }
+        setEditingText(null);
+    };
+
+    // Select mode mein: double click ya Enter se selected text edit karo
+    const handleDoubleClick = (e: React.MouseEvent) => {
+        if (tool !== "select" || editingText) return;
+        const stage = stageRef.current;
+        if (!stage) return;
+        stage.setPointersPositions(e.nativeEvent);
+        const pointer = stage.getPointerPosition();
+        if (!pointer) return;
+        const shape = findTextAt(toWorld(pointer));
+        if (shape) startEditText(shape);
+    };
+
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== "Enter" || editingText || tool !== "select" || selectedIds.length !== 1) return;
+            const t = e.target as HTMLElement | null;
+            if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+            const shape = shapes.find(s => s.id === selectedIds[0]);
+            if (shape && shape.type === "text") {
+                e.preventDefault();
+                startEditText(shape);
+            }
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [editingText, tool, selectedIds, shapes]);
+
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            // Agar user textarea mein type kar raha hai toh ignore karein
+            const tag = (e.target as HTMLElement)?.tagName;
+            if (tag === "TEXTAREA" || tag === "INPUT") return;
+
+            // Delete ya Backspace dabane par delete karein
+            if ((e.key === "Delete" || e.key === "Backspace") && selectedIds.length > 0) {
+                e.preventDefault();
+                deleteSelected();
+            }
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedIds]);
+
+    // ---------- SELECTION / DRAG ----------
 
     const isInsideSelection = (point: CanvasPosition) => {
         const stage = stageRef.current;
@@ -105,7 +207,7 @@ export function WhiteboardCanvas(props: Props) {
         const hit = stage.getIntersection(pointer);
         const movable = hit
             ? shapes.some(s => s.id === hit.id())
-            : !evt.shiftKey && isInsideSelection(pointer);
+            : !!findTextAt(toWorld(pointer)) || (!evt.shiftKey && isInsideSelection(pointer));
         setCursor(movable ? "move" : "");
     };
 
@@ -147,10 +249,12 @@ export function WhiteboardCanvas(props: Props) {
                     const points = snap.points.map((p, i) => (i % 2 === 0 ? p + d.x : p + d.y));
                     return { ...s, points } as CanvasShape;
                 }
-                return { ...s, x: (snap as any).x + dx, y: (snap as any).y + dy } as CanvasShape; // ✅ Fixed TS error
+                return { ...s, x: (snap as any).x + dx, y: (snap as any).y + dy } as CanvasShape;
             })
         );
     };
+
+    // ---------- VIEW ----------
 
     const zoomAtPoint = (nextScale: number, point: CanvasPosition) => {
         setView((v) => {
@@ -179,16 +283,12 @@ export function WhiteboardCanvas(props: Props) {
         y: (p.y - view.y) / view.scale,
     });
 
-    const isPointInShape = (target: CanvasPosition, shape: CanvasShape, buffer = 10) => {
-        // ✅ Text ke liye alag logic
-        if (shape.type === "text") {
-            const fontSize = shape.fontSize || 20;
-            // Estimate text bounds
-            const lines = shape.text.split("\n");
-            const width = Math.max(...lines.map(l => l.length), 1) * fontSize * 0.6;
-            const height = lines.length * fontSize * 1.2;
+    // ---------- ERASER ----------
 
-            // Rotate target into text's local space
+    const isPointInShape = (target: CanvasPosition, shape: CanvasShape, buffer = 10) => {
+        if (shape.type === "text") {
+            const { width, height } = measureText(shape.text, shape.fontSize || 20);
+
             const origin = { x: shape.x, y: shape.y };
             const local = rotatePoint({ x: target.x - origin.x, y: target.y - origin.y }, -(shape.rotation || 0));
             const point = { x: local.x + origin.x, y: local.y + origin.y };
@@ -201,7 +301,6 @@ export function WhiteboardCanvas(props: Props) {
             );
         }
 
-        // Move the point into the shape's own unrotated space
         const origin = shape.type === "line" || shape.type === "path" ? { x: 0, y: 0 } : { x: (shape as any).x, y: (shape as any).y };
         const local = rotatePoint({ x: target.x - origin.x, y: target.y - origin.y }, -(shape.rotation || 0));
         const point = { x: local.x + origin.x, y: local.y + origin.y };
@@ -219,14 +318,23 @@ export function WhiteboardCanvas(props: Props) {
                 const x1 = pts[i]!, y1 = pts[i + 1]!, x2 = pts[i + 2]!, y2 = pts[i + 3]!;
                 const A = point.x - x1, B = point.y - y1, C = x2 - x1, D = y2 - y1;
                 const dot = A * C + B * D, lenSq = C * C + D * D;
-                let param = lenSq !== 0 ? dot / lenSq : -1;
-                let xx = param < 0 ? x1 : param > 1 ? x2 : x1 + param * C;
-                let yy = param < 0 ? y1 : param > 1 ? y2 : y1 + param * D;
+                const param = lenSq !== 0 ? dot / lenSq : -1;
+                const xx = param < 0 ? x1 : param > 1 ? x2 : x1 + param * C;
+                const yy = param < 0 ? y1 : param > 1 ? y2 : y1 + param * D;
                 if (Math.hypot(point.x - xx, point.y - yy) < buffer) return true;
             }
         }
 
         return false;
+    };
+
+    // Konva ke hit-test pe depend nahi: text ko khud measure karke dhundhte hain
+    const findTextAt = (world: CanvasPosition): TextShapeType | undefined => {
+        for (let i = shapes.length - 1; i >= 0; i--) {
+            const s = shapes[i]!;
+            if (s.type === "text" && isPointInShape(world, s, 4)) return s;
+        }
+        return undefined;
     };
 
     const eraseAtPointer = () => {
@@ -235,6 +343,8 @@ export function WhiteboardCanvas(props: Props) {
         const world = toWorld(pointer);
         setShapes((current) => current.filter((shape) => !isPointInShape(world, shape, 15)));
     };
+
+    // ---------- MOUSE HANDLERS ----------
 
     const handleMouseDown = (e: any) => {
         if (e.evt.button !== undefined && e.evt.button !== 0) return;
@@ -245,9 +355,23 @@ export function WhiteboardCanvas(props: Props) {
         if (tool === "eraser") { isErasingRef.current = true; eraseAtPointer(); return; }
 
         if (tool === "text") {
+            e.evt.preventDefault(); // focus canvas pe jaane se rokta hai
             const pointer = stage.getPointerPosition();
             if (!pointer) return;
             const world = toWorld(pointer);
+            const existing = findTextAt(world);
+
+            if (editingText) {
+                if (existing && existing.id === editingText.id) return; // isi text ke andar click: editing chalne do
+                commitText(); // purana text save karo
+            }
+
+            // Agar kisi existing text pe click kiya to usko edit karo
+            if (existing) {
+                startEditText(existing);
+                return;
+            }
+
             setEditingText({ x: world.x, y: world.y, value: "" });
             setSelectedIds([]);
             return;
@@ -257,7 +381,11 @@ export function WhiteboardCanvas(props: Props) {
             const pointer = stage.getPointerPosition();
             if (!pointer) return;
 
-            if (clickedOnEmpty) {
+            // Khali jagah pe click hua ho tab bhi agar wahan text hai to wahi target maano
+            const textHit = clickedOnEmpty ? findTextAt(toWorld(pointer)) : undefined;
+            const targetId: string = textHit ? textHit.id : clickedOnEmpty ? "" : e.target.id();
+
+            if (!targetId) {
                 if (!e.evt.shiftKey && isInsideSelection(pointer)) {
                     startDrag(pointer, selectedIds);
                     return;
@@ -268,7 +396,7 @@ export function WhiteboardCanvas(props: Props) {
                 setSelectionBox({ x: world.x, y: world.y, width: 0, height: 0 });
                 if (!e.evt.shiftKey) setSelectedIds([]);
             } else {
-                const shapeId = e.target.id();
+                const shapeId = targetId;
                 if (shapeId) {
                     let nextSelection: string[];
                     if (e.evt.shiftKey) {
@@ -419,58 +547,26 @@ export function WhiteboardCanvas(props: Props) {
 
     const selected = shapes.filter(s => selectedIds.includes(s.id));
 
+    // Selected shapes pe color / stroke width / stroke style apply karo
     useEffect(() => {
         if (selectedIds.length === 0) return;
         const currentFill = isFillTransparent ? "" : fillColor;
         setShapes((current) =>
             current.map((shape) => {
-                if (selectedIds.includes(shape.id)) {
-                    if (shape.type === "line" || shape.type === "path") {
-                        return { ...shape, stroke: strokeColor };
-                    }
-                    if (shape.type === "text") {
-                        return { ...shape, fill: strokeColor }; // Text uses fill for color
-                    }
-                    return { ...shape, fill: currentFill, stroke: strokeColor };
+                if (!selectedIds.includes(shape.id)) return shape;
+                if (shape.type === "text") {
+                    return { ...shape, fill: strokeColor }; // text pe stroke width/style apply nahi hota
                 }
-                return shape;
+                if (shape.type === "line" || shape.type === "path") {
+                    return { ...shape, stroke: strokeColor, strokeWidth, strokeStyle };
+                }
+                return { ...shape, fill: currentFill, stroke: strokeColor, strokeWidth, strokeStyle };
             })
         );
-    }, [fillColor, strokeColor, isFillTransparent]);
-
-    const handleLayerAction = (action: "bringToFront" | "sendToBack" | "bringForward" | "sendBackward") => {
-        if (selectedIds.length === 0) return;
-        setShapes(prev => {
-            const selected = prev.filter(s => selectedIds.includes(s.id));
-            const others = prev.filter(s => !selectedIds.includes(s.id));
-            if (action === "bringToFront") return [...others, ...selected];
-            if (action === "sendToBack") return [...selected, ...others];
-            const next = [...prev];
-            if (action === "sendBackward") {
-                for (let i = 1; i < next.length; i++) {
-                    const curr = next[i];
-                    const above = next[i - 1];
-                    if (curr && above && selectedIds.includes(curr.id) && !selectedIds.includes(above.id)) {
-                        next[i] = above;
-                        next[i - 1] = curr;
-                    }
-                }
-            } else if (action === "bringForward") {
-                for (let i = next.length - 2; i >= 0; i--) {
-                    const curr = next[i];
-                    const below = next[i + 1];
-                    if (curr && below && selectedIds.includes(curr.id) && !selectedIds.includes(below.id)) {
-                        next[i] = below;
-                        next[i + 1] = curr;
-                    }
-                }
-            }
-            return next;
-        });
-    };
+    }, [fillColor, strokeColor, isFillTransparent, strokeWidth, strokeStyle]);
 
     return (
-        <div ref={containerRef} className={`editor-canvas ${tool === "hand" ? "pan-mode" : tool === "eraser" ? "eraser-mode" : ["rectangle", "circle", "line", "pen", "ellipse", "text"].includes(tool) ? "draw-mode" : ""}`}>
+        <div ref={containerRef} onDoubleClick={handleDoubleClick} className={`editor-canvas ${tool === "hand" ? "pan-mode" : tool === "eraser" ? "eraser-mode" : ["rectangle", "circle", "line", "pen", "ellipse", "text"].includes(tool) ? "draw-mode" : ""}`}>
             {canvasSize.width > 0 && canvasSize.height > 0 && (
                 <div style={{ position: "relative", width: canvasSize.width, height: canvasSize.height }}>
                     <Stage
@@ -505,16 +601,13 @@ export function WhiteboardCanvas(props: Props) {
 
                                 if (shape.type === "text") {
                                     const fontSize = shape.fontSize || 20;
-                                    const lines = shape.text.split("\n");
-                                    const textWidth = Math.max(...lines.map(l => l.length), 1) * fontSize * 0.6;
+                                    // width/wrap nahi dete: Konva khud size nikalta hai, isliye resize ke time letters gayab nahi honge
                                     return (
                                         <KonvaText
                                             key={shape.id}
                                             {...commonProps}
                                             x={shape.x}
                                             y={shape.y}
-                                            width={textWidth}
-                                            wrap="none"
                                             text={shape.text}
                                             fontSize={fontSize}
                                             fontFamily="sans-serif"
@@ -522,8 +615,6 @@ export function WhiteboardCanvas(props: Props) {
                                             stroke={undefined}
                                             rotation={shape.rotation || 0}
                                             visible={editingText?.id !== shape.id}
-                                            onDblClick={() => setEditingText({ x: shape.x, y: shape.y, value: shape.text, id: shape.id, fontSize, fill: shape.fill || strokeColor })}
-                                            onDblTap={() => setEditingText({ x: shape.x, y: shape.y, value: shape.text, id: shape.id, fontSize, fill: shape.fill || strokeColor })}
                                         />
                                     );
                                 }
@@ -539,13 +630,11 @@ export function WhiteboardCanvas(props: Props) {
 
                                 if (draftShape.type === "ellipse") return <KonvaEllipse x={draftShape.x} y={draftShape.y} radiusX={draftShape.radiusX} radiusY={draftShape.radiusY} fill={draftShape.fill || HIT_FILL} stroke={draftShape.stroke} strokeWidth={draftShape.strokeWidth} dash={getDash(draftShape.strokeStyle)} lineCap="round" lineJoin="round" perfectDrawEnabled={false} />;
 
-                                // ✅ Yahan path ke liye type assertion lagaya
                                 if (draftShape.type === "path") return <KonvaLine x={0} y={0} points={draftShape.points} stroke={draftShape.stroke} strokeWidth={draftShape.strokeWidth} dash={getDash(draftShape.strokeStyle)} lineCap="round" lineJoin="round" tension={0.5} perfectDrawEnabled={false} />;
 
-                                // ✅ Yahan line ke liye type assertion lagaya (TextShape ko yahan aane se rokne ke liye)
                                 if (draftShape.type === "line") return <KonvaLine x={0} y={0} points={draftShape.points} stroke={draftShape.stroke} strokeWidth={draftShape.strokeWidth} dash={getDash(draftShape.strokeStyle)} lineCap="round" lineJoin="round" perfectDrawEnabled={false} />;
 
-                                return null; // Kuch aur ho toh null return kardo
+                                return null;
                             })()}
 
                             {selectionBox && (
@@ -560,55 +649,42 @@ export function WhiteboardCanvas(props: Props) {
                     {editingText && (
                         <textarea
                             ref={textareaRef}
+                            wrap="off"
                             value={editingText.value}
                             onChange={(e) => setEditingText({ ...editingText, value: e.target.value })}
-                            onBlur={() => {
-                                const val = editingText.value;
-                                if (val.trim()) {
-                                    if (editingText.id) {
-                                        setShapes(prev => prev.map(s => s.id === editingText.id ? { ...s, text: val } : s));
-                                    } else {
-                                        setShapes(prev => [...prev, {
-                                            id: crypto.randomUUID(),
-                                            type: "text",
-                                            x: editingText.x,
-                                            y: editingText.y,
-                                            text: val,
-                                            fontSize: editingText.fontSize || 20,
-                                            fill: editingText.fill || strokeColor,
-                                            stroke: "transparent",
-                                            strokeWidth: 0,
-                                            strokeStyle: "solid",
-                                            rotation: 0
-                                        }]);
-                                    }
-                                } else if (editingText.id) {
-                                    setShapes(prev => prev.filter(s => s.id !== editingText.id));
-                                }
-                                setEditingText(null);
-                            }}
+                            onBlur={commitText}
                             onKeyDown={(e) => {
-                                if (e.key === "Escape") setEditingText(null);
+                                e.stopPropagation();
+                                if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
+                                    commitText();
+                                }
                             }}
-                            style={{
-                                position: "absolute",
-                                left: editingText.x * view.scale + view.x,
-                                top: editingText.y * view.scale + view.y,
-                                minWidth: Math.max(100, (editingText.value.length * 10) * view.scale) + "px",
-                                minHeight: (editingText.fontSize || 20) * 1.2 * view.scale + "px",
-                                background: "transparent",
-                                border: `1.5px dashed #4f6bed`,
-                                outline: "none",
-                                resize: "none",
-                                overflow: "hidden",
-                                fontFamily: "sans-serif",
-                                fontSize: `${(editingText.fontSize || 20) * view.scale}px`,
-                                color: editingText.fill || strokeColor,
-                                padding: "0",
-                                margin: "0",
-                                lineHeight: 1.2,
-                                zIndex: 9999
-                            }}
+                            style={(() => {
+                                const fs = editingText.fontSize || 20;
+                                // Konva text jaisa hi size nikalte hain, trailing newline ke liye bhi sahi height aati hai
+                                const size = measureText(editingText.value || " ", fs);
+                                return {
+                                    position: "absolute",
+                                    left: editingText.x * view.scale + view.x,
+                                    top: editingText.y * view.scale + view.y,
+                                    width: (size.width + fs) * view.scale + "px",   // aage ek character ki jagah
+                                    height: size.height * view.scale + "px",
+                                    background: "transparent",
+                                    border: "1.5px dashed #4f6bed",
+                                    outline: "none",
+                                    resize: "none",
+                                    overflow: "hidden",
+                                    whiteSpace: "pre",
+                                    boxSizing: "content-box",
+                                    fontFamily: "sans-serif",
+                                    fontSize: `${fs * view.scale}px`,
+                                    color: editingText.fill || strokeColor,
+                                    padding: "0",
+                                    margin: "0",
+                                    lineHeight: 1,          // Konva Text ke default lineHeight (1) se match
+                                    zIndex: 9999,
+                                } as React.CSSProperties;
+                            })()}
                         />
                     )}
                 </div>

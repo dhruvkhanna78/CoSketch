@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, RefObject } from "react";
 import Konva from "konva";
 import { CanvasShape, CanvasPosition, ViewState } from "./types";
+import { measureText } from "./textMetrics";
 
 const ACCENT = "#4f6bed";
 const MIN_SIZE = 6;
+const MIN_FONT_SIZE = 4;
 
 type Frame = { cx: number; cy: number; w: number; h: number; angle: number };
 type Handle = { kind: "resize"; hx: number; hy: number } | { kind: "rotate" } | { kind: "end"; index: 0 | 1 };
@@ -39,10 +41,9 @@ const shapeFrame = (s: CanvasShape): Frame => {
     if (s.type === "circle") return { cx: s.x, cy: s.y, w: s.radius * 2, h: s.radius * 2, angle };
     if (s.type === "ellipse") return { cx: s.x, cy: s.y, w: s.radiusX * 2, h: s.radiusY * 2, angle };
 
-    // ✅ Added Text support
+    // Text: asli measured size (canvas ke Konva.Text se match karta hai)
     if (s.type === "text") {
-        const w = Math.max(s.text.length * s.fontSize * 0.6, 20);
-        const h = s.fontSize * 1.2;
+        const { width: w, height: h } = measureText(s.text, s.fontSize || 20);
         const c = add({ x: s.x, y: s.y }, rotate({ x: w / 2, y: h / 2 }, angle));
         return { cx: c.x, cy: c.y, w, h, angle };
     }
@@ -66,12 +67,16 @@ const transformShape = (s: CanvasShape, map: (p: CanvasPosition) => CanvasPositi
         return { ...s, points, rotation: angle } as CanvasShape;
     }
 
-    // ✅ Added Text support
     if (s.type === "text") {
         const f = shapeFrame(s);
         const c = map({ x: f.cx, y: f.cy });
-        const newFontSize = s.fontSize * Math.min(sx, sy);
-        return { ...s, x: c.x - (f.w * sx) / 2, y: c.y - (f.h * sy) / 2, fontSize: newFontSize, rotation: angle };
+        // Text hamesha uniform scale hota hai (font size badalta hai)
+        const scale = Math.abs(sx - 1) >= Math.abs(sy - 1) ? sx : sy;
+        const newFontSize = Math.max(MIN_FONT_SIZE, (s.fontSize || 20) * scale);
+        const { width: nw, height: nh } = measureText(s.text, newFontSize);
+        // Rotation ko dhyan mein rakhke top-left origin nikalo
+        const origin = sub(c, rotate({ x: nw / 2, y: nh / 2 }, angle));
+        return { ...s, x: origin.x, y: origin.y, fontSize: newFontSize, rotation: angle };
     }
 
     const f = shapeFrame(s);
@@ -98,7 +103,9 @@ const resizeShapes = (shapes: CanvasShape[], f: Frame, hx: number, hy: number, p
     let sx = hx ? factor((p.x - anchor.x) * hx, spanX, f.w) : 1;
     let sy = hy ? factor((p.y - anchor.y) * hy, spanY, f.h) : 1;
 
-    if (shapes.length > 1 || mod.shiftKey) {
+    // Text ho ya multi-select ho ya shift dabaya ho: proportional resize
+    const uniform = shapes.length > 1 || mod.shiftKey || shapes.some(s => s.type === "text");
+    if (uniform) {
         let s = hx ? sx : sy;
         if (hx && hy) {
             const dx = hx * spanX, dy = hy * spanY;
@@ -150,7 +157,7 @@ const paint = (stage: Konva.Stage, s: CanvasShape) => {
     const rotation = s.rotation || 0;
     if (s.type === "line" || s.type === "path") node.setAttrs({ points: s.points, rotation });
     else if (s.type === "rectangle") node.setAttrs({ x: s.x, y: s.y, width: s.width, height: s.height, rotation });
-    else if (s.type === "text") node.setAttrs({ x: s.x, y: s.y, text: s.text, fontSize: s.fontSize, rotation }); // ✅ Added Text
+    else if (s.type === "text") node.setAttrs({ x: s.x, y: s.y, text: s.text, fontSize: s.fontSize, rotation });
     else node.setAttrs({ x: s.x, y: s.y, radiusX: s.type === "circle" ? s.radius : s.radiusX, radiusY: s.type === "circle" ? s.radius : s.radiusY, rotation });
 };
 
@@ -274,8 +281,10 @@ export function SelectionOverlay({ stageRef, view, width, height, shapes, setSha
         const hw = (frame.w * view.scale) / 2 + pad, hh = (frame.h * view.scale) / 2 + pad;
         const at = (x: number, y: number) => add(c, rotate({ x, y }, frame.angle));
         const group = current.length > 1;
+        const hasText = current.some(s => s.type === "text");
 
-        const sides = group ? [] : [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([hx, hy]) => {
+        // Text sirf proportional resize hota hai, isliye uske side handles nahi dikhate
+        const sides = group || hasText ? [] : [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([hx, hy]) => {
             const horizontal = hy !== 0;
             const mid = at(hx! * hw, hy! * hh);
             const a = at(horizontal ? -hw : hx! * hw, horizontal ? hy! * hh : -hh);
