@@ -1,50 +1,182 @@
-import "./WhiteboardEditor.css";
-import { ZoomIn, ZoomOut, Maximize } from "lucide-react";
-import { WhiteboardToolbar } from "./WhiteboardToolbar";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { WhiteboardCanvas } from "./WhiteboardCanvas";
-import { ViewState, CanvasShape } from "./types";
+import { WhiteboardToolbar } from "./WhiteboardToolbar";
+import { CanvasShape, ViewState } from "./types";
+import "./WhiteboardEditor.css";
 
 interface WhiteboardEditorProps {
-    view: ViewState;
-    setView: React.Dispatch<React.SetStateAction<ViewState>>;
-    shapes: CanvasShape[];
-    setShapes: React.Dispatch<React.SetStateAction<CanvasShape[]>>;
-    state: any;
-    selectedIds: string[];
-    setSelectedIds: React.Dispatch<React.SetStateAction<string[]>>;
+    onHistoryChange?: (canUndo: boolean, canRedo: boolean, undo: () => void, redo: () => void) => void;
 }
 
-export default function WhiteboardEditor({
-    view, setView, shapes, setShapes, state, selectedIds, setSelectedIds,
-}: WhiteboardEditorProps) {
+export function WhiteboardEditor({ onHistoryChange }: WhiteboardEditorProps) {
+    const [shapes, setShapes] = useState<CanvasShape[]>([]);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [view, setView] = useState<ViewState>({ x: 0, y: 0, scale: 1 });
+    const [tool, setTool] = useState("select");
+
+    // Appearance states
+    const [fillColor, setFillColor] = useState("");
+    const [strokeColor, setStrokeColor] = useState("#1e1e1e");
+    const [strokeWidth, setStrokeWidth] = useState(2);
+    const [strokeStyle, setStrokeStyle] = useState("solid");
+    const [isFillTransparent, setIsFillTransparent] = useState(true);
+    const [showAppearance, setShowAppearance] = useState(false);
+
+    // --- HISTORY LOGIC ---
+    const [history, setHistory] = useState<CanvasShape[][]>([[]]);
+    const [historyPointer, setHistoryPointer] = useState(0);
+    const isUndoRedoRef = useRef(false);
+    const historyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+    const updateShapesWithHistory = useCallback((newShapesOrFn: CanvasShape[] | ((prev: CanvasShape[]) => CanvasShape[])) => {
+        setShapes((prev) => {
+            const next = typeof newShapesOrFn === "function" ? newShapesOrFn(prev) : newShapesOrFn;
+            if (!isUndoRedoRef.current) {
+                if (historyTimeoutRef.current) clearTimeout(historyTimeoutRef.current);
+                historyTimeoutRef.current = setTimeout(() => {
+                    setHistory((h) => {
+                        const current = h[historyPointer];
+                        if (JSON.stringify(current) === JSON.stringify(next)) return h;
+                        const newHist = h.slice(0, historyPointer + 1);
+                        newHist.push(next);
+                        if (newHist.length > 50) newHist.shift();
+                        return newHist;
+                    });
+                    setHistoryPointer((p) => Math.min(p + 1, 49));
+                }, 300);
+            }
+            isUndoRedoRef.current = false;
+            return next;
+        });
+    }, [historyPointer]);
+
+    const undo = useCallback(() => {
+        if (historyPointer > 0) {
+            if (historyTimeoutRef.current) clearTimeout(historyTimeoutRef.current);
+            isUndoRedoRef.current = true;
+            const prevShapes = history[historyPointer - 1];
+            if (prevShapes) {
+                setShapes(prevShapes);
+                setHistoryPointer(historyPointer - 1);
+                setSelectedIds([]);
+            }
+        }
+    }, [history, historyPointer]);
+
+    const redo = useCallback(() => {
+        if (historyPointer < history.length - 1) {
+            if (historyTimeoutRef.current) clearTimeout(historyTimeoutRef.current);
+            isUndoRedoRef.current = true;
+            const nextShapes = history[historyPointer + 1];
+            if (nextShapes) {
+                setShapes(nextShapes);
+                setHistoryPointer(historyPointer + 1);
+                setSelectedIds([]);
+            }
+        }
+    }, [history, historyPointer]);
+
+    useEffect(() => {
+        if (onHistoryChange) {
+            onHistoryChange(historyPointer > 0, historyPointer < history.length - 1, undo, redo);
+        }
+    }, [historyPointer, history.length, undo, redo, onHistoryChange]);
+
+    // --- CLIPBOARD (COPY/PASTE/DUPLICATE) ---
+    const clipboardRef = useRef<CanvasShape[]>([]);
+
+    // Helper function jo kisi bhi shape ko safely shift karega
+    const getShiftedShape = (s: CanvasShape): CanvasShape => {
+        const newId = crypto.randomUUID();
+        if (s.type === "line" || s.type === "path") {
+            const shift = 20;
+            const newPoints = s.points.map((p, i) => p + (i % 2 === 0 ? shift : shift));
+            return { ...s, id: newId, points: newPoints } as CanvasShape;
+        }
+        return { ...s, id: newId, x: (s as any).x + 20, y: (s as any).y + 20 } as CanvasShape;
+    };
+
+    const copySelection = useCallback(() => {
+        if (selectedIds.length === 0) return;
+        clipboardRef.current = shapes.filter(s => selectedIds.includes(s.id));
+    }, [selectedIds, shapes]);
+
+    const pasteClipboard = useCallback(() => {
+        if (clipboardRef.current.length === 0) return;
+        const newShapes = clipboardRef.current.map(getShiftedShape);
+        updateShapesWithHistory(prev => [...prev, ...newShapes]);
+        setSelectedIds(newShapes.map(s => s.id));
+    }, [updateShapesWithHistory]);
+
+    const duplicateSelection = useCallback(() => {
+        if (selectedIds.length === 0) return;
+        const newShapes = shapes.filter(s => selectedIds.includes(s.id)).map(getShiftedShape);
+        updateShapesWithHistory(prev => [...prev, ...newShapes]);
+        setSelectedIds(newShapes.map(s => s.id));
+    }, [selectedIds, shapes, updateShapesWithHistory]);
+
+    // --- KEYBOARD SHORTCUTS ---
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            const tag = (e.target as HTMLElement)?.tagName;
+            if (tag === "TEXTAREA" || tag === "INPUT") return;
+
+            // Undo / Redo
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+                e.preventDefault();
+                if (e.shiftKey) redo();
+                else undo();
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+                e.preventDefault();
+                redo();
+            }
+
+            // Copy / Paste / Duplicate
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
+                e.preventDefault();
+                copySelection();
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
+                e.preventDefault();
+                pasteClipboard();
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+                e.preventDefault();
+                duplicateSelection();
+            }
+
+            // Escape to clear selection & switch back to select tool
+            if (e.key === "Escape") {
+                setSelectedIds([]);
+                setTool("select");
+            }
+        };
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [undo, redo, copySelection, pasteClipboard, duplicateSelection]);
+    // --- END SHORTCUTS ---
 
     const handleLayerAction = (action: "bringToFront" | "sendToBack" | "bringForward" | "sendBackward") => {
         if (selectedIds.length === 0) return;
-        setShapes(prev => {
-            const selected = prev.filter(s => selectedIds.includes(s.id));
+        updateShapesWithHistory(prev => {
+            const sel = prev.filter(s => selectedIds.includes(s.id));
             const others = prev.filter(s => !selectedIds.includes(s.id));
-
-            if (action === "bringToFront") return [...others, ...selected];
-            if (action === "sendToBack") return [...selected, ...others];
-
-            // For forward/backward, simple swap logic
+            if (action === "bringToFront") return [...others, ...sel];
+            if (action === "sendToBack") return [...sel, ...others];
             const next = [...prev];
             if (action === "sendBackward") {
                 for (let i = 1; i < next.length; i++) {
-                    const curr = next[i];
-                    const above = next[i - 1];
+                    const curr = next[i], above = next[i - 1];
                     if (curr && above && selectedIds.includes(curr.id) && !selectedIds.includes(above.id)) {
-                        next[i] = above;
-                        next[i - 1] = curr;
+                        next[i] = above; next[i - 1] = curr;
                     }
                 }
             } else if (action === "bringForward") {
                 for (let i = next.length - 2; i >= 0; i--) {
-                    const curr = next[i];
-                    const below = next[i + 1];
+                    const curr = next[i], below = next[i + 1];
                     if (curr && below && selectedIds.includes(curr.id) && !selectedIds.includes(below.id)) {
-                        next[i] = below;
-                        next[i + 1] = curr;
+                        next[i] = below; next[i + 1] = curr;
                     }
                 }
             }
@@ -52,42 +184,45 @@ export default function WhiteboardEditor({
         });
     };
 
-    const handleZoomIn = () => setView((v) => ({ ...v, scale: Math.min(4, v.scale * 1.25) }));
-    const handleZoomOut = () => setView((v) => ({ ...v, scale: Math.max(0.25, v.scale / 1.25) }));
-    const handleResetView = () => setView({ scale: 1, x: 0, y: 0 });
+    const handleDelete = () => {
+        if (selectedIds.length === 0) return;
+        updateShapesWithHistory(prev => prev.filter(s => !selectedIds.includes(s.id)));
+        setSelectedIds([]);
+    };
+
+    const state = {
+        tool, setTool, fillColor, setFillColor, strokeColor, setStrokeColor,
+        strokeWidth, setStrokeWidth, strokeStyle, setStrokeStyle,
+        isFillTransparent, setIsFillTransparent, showAppearance, setShowAppearance
+    };
 
     return (
-        <div className="editor">
-            <main className="editor-main">
-                <WhiteboardToolbar
-                    state={state}
+        <div className="editor-layout" style={{ display: "flex", height: "100%", width: "100%", overflow: "hidden" }}>
+            <WhiteboardToolbar
+                state={state}
+                selectedIds={selectedIds}
+                onLayerAction={handleLayerAction}
+                onDelete={handleDelete}
+            />
+            <div style={{ flex: 1, position: "relative", overflow: "hidden", height: "100%", minHeight: 0 }}>
+                <WhiteboardCanvas
+                    view={view}
+                    setView={setView}
+                    shapes={shapes}
+                    setShapes={updateShapesWithHistory}
+                    tool={tool}
+                    fillColor={fillColor}
+                    strokeColor={strokeColor}
+                    strokeWidth={strokeWidth}
+                    strokeStyle={strokeStyle}
+                    isFillTransparent={isFillTransparent}
                     selectedIds={selectedIds}
+                    setSelectedIds={setSelectedIds}
                     onLayerAction={handleLayerAction}
                 />
-                <section className="editor-canvas-area">
-                    <WhiteboardCanvas
-                        view={view}
-                        setView={setView}
-                        shapes={shapes}
-                        setShapes={setShapes}
-                        tool={state.tool}
-                        fillColor={state.fillColor}
-                        strokeColor={state.strokeColor}
-                        strokeStyle={state.strokeStyle}
-                        strokeWidth={state.strokeWidth}
-                        isFillTransparent={state.isFillTransparent}
-                        selectedIds={selectedIds}
-                        setSelectedIds={setSelectedIds}
-                        onLayerAction={handleLayerAction}
-                    />
-                    <div className="editor-zoom-controls">
-                        <button className="editor-icon-button" onClick={handleZoomOut} title="Zoom out"><ZoomOut size={18} /></button>
-                        <span>{Math.round(view.scale * 100)}%</span>
-                        <button className="editor-icon-button" onClick={handleZoomIn} title="Zoom in"><ZoomIn size={18} /></button>
-                        <button className="editor-icon-button" onClick={handleResetView} title="Reset view"><Maximize size={17} /></button>
-                    </div>
-                </section>
-            </main>
+            </div>
         </div>
     );
 }
+
+export default WhiteboardEditor;
