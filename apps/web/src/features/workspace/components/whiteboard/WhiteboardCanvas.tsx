@@ -33,8 +33,9 @@ export function WhiteboardCanvas(props: Props) {
 
     const containerRef = useRef<HTMLDivElement>(null);
     const stageRef = useRef<Konva.Stage>(null);
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-    const [editingText, setEditingText] = useState<{ x: number, y: number, value: string, id?: string } | null>(null);
+    const [editingText, setEditingText] = useState<{ x: number, y: number, value: string, id?: string, fontSize?: number, fill?: string } | null>(null);
     const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
     const [draftShape, setDraftShape] = useState<CanvasShape | null>(null);
     const [selectionBox, setSelectionBox] = useState<{ x: number, y: number, width: number, height: number } | null>(null);
@@ -69,6 +70,14 @@ export function WhiteboardCanvas(props: Props) {
     useEffect(() => {
         if (tool !== "select") setCursor("");
     }, [tool]);
+
+    useEffect(() => {
+        if (editingText && textareaRef.current) {
+            const el = textareaRef.current;
+            el.focus();
+            el.setSelectionRange(el.value.length, el.value.length);
+        }
+    }, [editingText?.id, editingText !== null]);
 
     const isInsideSelection = (point: CanvasPosition) => {
         const stage = stageRef.current;
@@ -173,13 +182,22 @@ export function WhiteboardCanvas(props: Props) {
     const isPointInShape = (target: CanvasPosition, shape: CanvasShape, buffer = 10) => {
         // ✅ Text ke liye alag logic
         if (shape.type === "text") {
-            const width = Math.max(shape.text.length * shape.fontSize * 0.6, 20);
-            const height = shape.fontSize * 1.2;
+            const fontSize = shape.fontSize || 20;
+            // Estimate text bounds
+            const lines = shape.text.split("\n");
+            const width = Math.max(...lines.map(l => l.length), 1) * fontSize * 0.6;
+            const height = lines.length * fontSize * 1.2;
+
+            // Rotate target into text's local space
+            const origin = { x: shape.x, y: shape.y };
+            const local = rotatePoint({ x: target.x - origin.x, y: target.y - origin.y }, -(shape.rotation || 0));
+            const point = { x: local.x + origin.x, y: local.y + origin.y };
+
             return (
-                target.x >= shape.x - buffer &&
-                target.x <= shape.x + width + buffer &&
-                target.y >= shape.y - buffer &&
-                target.y <= shape.y + height + buffer
+                point.x >= shape.x - buffer &&
+                point.x <= shape.x + width + buffer &&
+                point.y >= shape.y - buffer &&
+                point.y <= shape.y + height + buffer
             );
         }
 
@@ -207,6 +225,7 @@ export function WhiteboardCanvas(props: Props) {
                 if (Math.hypot(point.x - xx, point.y - yy) < buffer) return true;
             }
         }
+
         return false;
     };
 
@@ -218,7 +237,7 @@ export function WhiteboardCanvas(props: Props) {
     };
 
     const handleMouseDown = (e: any) => {
-        if (e.evt.button !== 0) return;
+        if (e.evt.button !== undefined && e.evt.button !== 0) return;
 
         const stage = e.target.getStage();
         const clickedOnEmpty = e.target === stage;
@@ -417,7 +436,7 @@ export function WhiteboardCanvas(props: Props) {
                 return shape;
             })
         );
-    }, [fillColor, strokeColor, isFillTransparent, selectedIds, setShapes]);
+    }, [fillColor, strokeColor, isFillTransparent]);
 
     const handleLayerAction = (action: "bringToFront" | "sendToBack" | "bringForward" | "sendBackward") => {
         if (selectedIds.length === 0) return;
@@ -485,20 +504,26 @@ export function WhiteboardCanvas(props: Props) {
                                     return <KonvaLine key={shape.id} {...commonProps} x={0} y={0} points={shape.points} strokeWidth={shape.strokeWidth} dash={getDash(shape.strokeStyle)} lineCap="round" lineJoin="round" tension={0.5} rotation={shape.rotation || 0} />;
 
                                 if (shape.type === "text") {
+                                    const fontSize = shape.fontSize || 20;
+                                    const lines = shape.text.split("\n");
+                                    const textWidth = Math.max(...lines.map(l => l.length), 1) * fontSize * 0.6;
                                     return (
                                         <KonvaText
                                             key={shape.id}
                                             {...commonProps}
                                             x={shape.x}
                                             y={shape.y}
+                                            width={textWidth}
+                                            wrap="none"
                                             text={shape.text}
-                                            fontSize={shape.fontSize || 20}
+                                            fontSize={fontSize}
+                                            fontFamily="sans-serif"
                                             fill={shape.fill || "#000000"}
-                                            stroke={undefined} // Ensure no stroke
+                                            stroke={undefined}
                                             rotation={shape.rotation || 0}
                                             visible={editingText?.id !== shape.id}
-                                            onDblClick={() => setEditingText({ x: shape.x, y: shape.y, value: shape.text, id: shape.id })}
-                                            onDblTap={() => setEditingText({ x: shape.x, y: shape.y, value: shape.text, id: shape.id })}
+                                            onDblClick={() => setEditingText({ x: shape.x, y: shape.y, value: shape.text, id: shape.id, fontSize, fill: shape.fill || strokeColor })}
+                                            onDblTap={() => setEditingText({ x: shape.x, y: shape.y, value: shape.text, id: shape.id, fontSize, fill: shape.fill || strokeColor })}
                                         />
                                     );
                                 }
@@ -534,25 +559,27 @@ export function WhiteboardCanvas(props: Props) {
                     )}
                     {editingText && (
                         <textarea
-                            autoFocus
+                            ref={textareaRef}
                             value={editingText.value}
                             onChange={(e) => setEditingText({ ...editingText, value: e.target.value })}
                             onBlur={() => {
-                                if (editingText.value.trim()) {
+                                const val = editingText.value;
+                                if (val.trim()) {
                                     if (editingText.id) {
-                                        setShapes(prev => prev.map(s => s.id === editingText.id ? { ...s, text: editingText.value } : s));
+                                        setShapes(prev => prev.map(s => s.id === editingText.id ? { ...s, text: val } : s));
                                     } else {
                                         setShapes(prev => [...prev, {
                                             id: crypto.randomUUID(),
                                             type: "text",
                                             x: editingText.x,
                                             y: editingText.y,
-                                            text: editingText.value,
-                                            fontSize: 20,
-                                            fill: strokeColor,
+                                            text: val,
+                                            fontSize: editingText.fontSize || 20,
+                                            fill: editingText.fill || strokeColor,
                                             stroke: "transparent",
                                             strokeWidth: 0,
-                                            strokeStyle: "solid"
+                                            strokeStyle: "solid",
+                                            rotation: 0
                                         }]);
                                     }
                                 } else if (editingText.id) {
@@ -561,28 +588,26 @@ export function WhiteboardCanvas(props: Props) {
                                 setEditingText(null);
                             }}
                             onKeyDown={(e) => {
-                                if (e.key === "Escape") {
-                                    setEditingText(null);
-                                }
+                                if (e.key === "Escape") setEditingText(null);
                             }}
                             style={{
                                 position: "absolute",
                                 left: editingText.x * view.scale + view.x,
                                 top: editingText.y * view.scale + view.y,
-                                width: Math.max(100, (editingText.value.length * 10) * view.scale) + "px",
-                                minHeight: "30px",
+                                minWidth: Math.max(100, (editingText.value.length * 10) * view.scale) + "px",
+                                minHeight: (editingText.fontSize || 20) * 1.2 * view.scale + "px",
                                 background: "transparent",
                                 border: `1.5px dashed #4f6bed`,
                                 outline: "none",
                                 resize: "none",
                                 overflow: "hidden",
                                 fontFamily: "sans-serif",
-                                fontSize: `${20 * view.scale}px`,
-                                color: strokeColor,
+                                fontSize: `${(editingText.fontSize || 20) * view.scale}px`,
+                                color: editingText.fill || strokeColor,
                                 padding: "0",
                                 margin: "0",
                                 lineHeight: 1.2,
-                                zIndex: 100
+                                zIndex: 9999
                             }}
                         />
                     )}
