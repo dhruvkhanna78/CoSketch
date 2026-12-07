@@ -56,6 +56,19 @@ function DashboardPage() {
         const updatedProjects = [newProject, ...savedProjects];
         setSavedProjects(updatedProjects);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedProjects));
+
+        // Agar Document hai, toh recent_docs mein bhi save karo
+        if (type === "Document") {
+            const recentDocs = JSON.parse(localStorage.getItem("recent_docs") || "[]");
+            recentDocs.unshift({
+                id,
+                title: newProject.title,
+                type: "document",
+                updatedAt: new Date().toISOString()
+            });
+            localStorage.setItem("recent_docs", JSON.stringify(recentDocs));
+        }
+
         navigate(type === "Whiteboard" ? `/board/${id}` : `/document/${id}`);
     };
 
@@ -75,6 +88,17 @@ function DashboardPage() {
         );
         setSavedProjects(updatedProjects);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedProjects));
+
+        // Recent docs mein bhi title update karo
+        const project = savedProjects.find(p => p.id === projectId);
+        if (project && project.type === "Document") {
+            const recentDocs = JSON.parse(localStorage.getItem("recent_docs") || "[]");
+            const updatedDocs = recentDocs.map((d: any) =>
+                d.id === projectId ? { ...d, title: editTitle.trim(), updatedAt: new Date().toISOString() } : d
+            );
+            localStorage.setItem("recent_docs", JSON.stringify(updatedDocs));
+        }
+
         setEditingId(null);
     };
 
@@ -84,6 +108,13 @@ function DashboardPage() {
     };
 
     const deleteProject = (projectId: string) => {
+        const project = savedProjects.find(p => p.id === projectId);
+        if (project && project.type === "Document") {
+            const recentDocs = JSON.parse(localStorage.getItem("recent_docs") || "[]");
+            const updatedDocs = recentDocs.filter((d: any) => d.id !== projectId);
+            localStorage.setItem("recent_docs", JSON.stringify(updatedDocs));
+        }
+
         const updatedProjects = savedProjects.filter((p) => p.id !== projectId);
         setSavedProjects(updatedProjects);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedProjects));

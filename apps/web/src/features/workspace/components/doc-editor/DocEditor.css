@@ -1,113 +1,333 @@
+/* Layout */
 .doc-editor-layout {
-    height: 100%;
-    width: 100%;
+    height: 100vh;
+    width: 100vw;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: #f8f9fb;
-    font-family: Inter, system-ui, sans-serif;
+    background: #ffffff;
+    /* Clean white background */
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-/* Reuse the same header styles from your whiteboard */
-.doc-editor-layout .editor-header {
-    height: 64px;
+/* Header */
+.editor-header {
+    height: 60px;
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 24px;
     background: #ffffff;
-    border-bottom: 1px solid #e8e9ed;
-    z-index: 2;
+    z-index: 20;
 }
 
-.doc-editor-layout .editor-header-left {
+.editor-header-left {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
 }
 
-.doc-editor-layout .editor-header-left strong {
-    display: block;
-    font-size: 14px;
-    font-weight: 600;
-    color: #202124;
-}
-
-.doc-editor-layout .editor-board-status {
-    display: block;
-    margin-top: 3px;
-    color: #9297a1;
-    font-size: 11px;
-}
-
-.doc-editor-layout .editor-icon-button {
-    width: 38px;
-    height: 38px;
+.editor-icon-button {
+    width: 36px;
+    height: 36px;
     display: flex;
     align-items: center;
     justify-content: center;
     border: none;
-    border-radius: 9px;
+    border-radius: 8px;
     background: transparent;
-    color: #626875;
+    color: #5c6270;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
+    transition: background 0.15s ease;
 }
 
-.doc-editor-layout .editor-icon-button:hover {
-    background: #f0f1f4;
+.editor-icon-button:hover {
+    background: #f1f3f5;
+}
+
+.doc-title-area {
+    display: flex;
+    flex-direction: column;
+}
+
+.doc-title-input-top {
+    font-size: 14px;
+    font-weight: 500;
     color: #202124;
+    border: none;
+    outline: none;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    width: 250px;
 }
 
-.doc-editor-layout .editor-save-status {
+.editor-save-status {
     color: #858b96;
     font-size: 12px;
 }
 
-/* Main Content Area */
+/* Main Area */
 .doc-editor-main {
     flex: 1;
     overflow-y: auto;
     display: flex;
-    justify-content: center;
-    padding: 40px 24px;
-    background-color: #f3f4f6;
-    background-image: radial-gradient(#d5d8df 1px, transparent 1px);
-    background-size: 20px 20px;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 24px 100px 24px;
 }
 
-.doc-editor-page {
+/* Floating Toolbar (Sticky) */
+.doc-toolbar-wrapper {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    padding: 12px 0;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(8px);
+}
+
+.doc-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 12px;
+    background: #ffffff;
+    border-radius: 8px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.04);
+    /* Floating look */
+}
+
+.doc-toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.doc-toolbar-btn {
+    padding: 6px;
+    width: 32px;
+    height: 32px;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    color: #5c6270;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.doc-toolbar-btn:hover {
+    background: #f1f3f5;
+    color: #111827;
+}
+
+.doc-toolbar-btn.is-active {
+    background: #eef2ff;
+    color: #4f6bed;
+}
+
+.doc-toolbar-divider {
+    width: 1px;
+    height: 20px;
+    background: #e2e4e9;
+    margin: 0 6px;
+}
+
+.doc-dropdown-select {
+    appearance: none;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 28px 6px 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #374151;
+    cursor: pointer;
+    outline: none;
+    background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%234b5563%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 10px;
+}
+
+.doc-dropdown-select:hover {
+    background-color: #f1f3f5;
+}
+
+/* Document Content Area */
+.doc-content-wrapper {
     width: 100%;
     max-width: 800px;
-    height: max-content;
-    min-height: 100%;
-    background: #ffffff;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.05);
-    border-radius: 8px;
-    padding: 60px;
-    display: flex;
+    /* Comfortable reading width */
+    margin-top: 24px;
 }
 
-.doc-editor-textarea {
-    width: 100%;
-    min-height: 600px;
-    resize: none;
+/* Large Editable Title */
+.doc-title-large {
+    font-size: 40px;
+    font-weight: 800;
+    color: #111827;
     border: none;
     outline: none;
-    font-size: 16px;
-    line-height: 1.7;
-    color: #202124;
-    font-family: inherit;
     background: transparent;
+    padding: 0;
+    margin: 0 0 32px 0;
+    width: 100%;
+    line-height: 1.2;
 }
 
-.doc-editor-textarea::placeholder {
-    color: #a1a1aa;
+.doc-title-large::placeholder {
+    color: #d1d5db;
 }
 
-.doc-editor-loading {
-    color: #9297a1;
-    font-size: 14px;
-    margin-top: 40px;
+/* Tiptap Editor Content */
+.tiptap-content {
+    outline: none;
+}
+
+.ProseMirror {
+    outline: none;
+    min-height: 500px;
+    font-size: 16px;
+    line-height: 1.75;
+    color: #374151;
+}
+
+/* Typography inside Editor */
+.ProseMirror h1 {
+    font-size: 3.5em;
+    /* Pehle 2em tha, isko 2.5em kiya */
+    font-weight: 700;
+    margin-top: 1.5em;
+    margin-bottom: 0.5em;
+    color: #111827;
+    line-height: 1.3;
+}
+
+.ProseMirror h2 {
+    font-size: 2.5em;
+    /* Pehle 1.5em tha */
+    font-weight: 600;
+    margin-top: 1.5em;
+    margin-bottom: 0.5em;
+    color: #111827;
+    line-height: 1.4;
+}
+
+.ProseMirror h3 {
+    font-size: 1.8em;
+    /* Pehle 1.25em tha */
+    font-weight: 600;
+    margin-top: 1.2em;
+    margin-bottom: 0.5em;
+    color: #111827;
+    line-height: 1.4;
+}
+
+.ProseMirror p {
+    margin-bottom: 1.2em;
+}
+
+.ProseMirror ul {
+    list-style-type: disc;
+    padding-left: 1.5em;
+    margin-bottom: 1.2em;
+}
+
+.ProseMirror ol {
+    list-style-type: decimal;
+    padding-left: 1.5em;
+    margin-bottom: 1.2em;
+}
+
+.ProseMirror blockquote {
+    border-left: 3px solid #e5e7eb;
+    padding-left: 1em;
+    color: #6b7280;
+    font-style: italic;
+    margin: 1.5em 0;
+}
+
+.ProseMirror a {
+    color: #4f6bed;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+/* Placeholder */
+.ProseMirror p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    color: #9ca3af;
+    pointer-events: none;
+    height: 0;
+}
+
+/* Toolbar Select Button */
+.toolbar-select-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 6px 8px;
+    border-radius: 6px;
+    color: #374151;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.toolbar-select-btn:hover {
+    background-color: #f1f3f5;
+}
+
+/* Toolbar Dropdown Menu */
+.toolbar-dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    background: #fff;
+    border-radius: 8px;
+    padding: 6px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.toolbar-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    border: none;
+    background: transparent;
+    color: #374151;
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left;
+    white-space: nowrap;
+    /* Text ko wrap hone se rokega */
+    width: 100%;
+}
+
+.toolbar-dropdown-item:hover {
+    background-color: #f1f3f5;
+}
+
+.toolbar-dropdown-item.active {
+    background-color: #f1f3f5;
 }
