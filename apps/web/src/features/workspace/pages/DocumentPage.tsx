@@ -1,16 +1,15 @@
+import { useParams, useNavigate } from "react-router-dom";
+import DocEditor from "../components/doc-editor/DocEditor";
 
-import { useParams } from "react-router-dom";
-
-function DocumentPage() {
+export default function DocumentPage() {
     const { documentId } = useParams();
+    const navigate = useNavigate();
 
-    return (
-        <div style={{ padding: "40px" }}>
-            <h1>Document Editor</h1>
-            <p>Document ID: {documentId}</p>
-            <p>Our Tiptap editor will be implemented here.</p>
-        </div>
-    );
+    if (!documentId) {
+        navigate("/");
+        return null;
+    }
+
+    // Tera DocEditor 'boardId' prop leta hai, toh hum documentId ko boardId mein pass kar rahe hain
+    return <DocEditor boardId={documentId} />;
 }
-
-export default DocumentPage;
