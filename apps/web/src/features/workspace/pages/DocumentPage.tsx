@@ -1,16 +1,13 @@
-
-import { useParams } from "react-router-dom";
-
-function DocumentPage() {
+import { useParams, useNavigate } from "react-router-dom";
+import DocEditor from "../components/doc-editor/DocEditor";
+export default function DocumentPage() {
     const { documentId } = useParams();
+    const navigate = useNavigate();
 
-    return (
-        <div style={{ padding: "40px" }}>
-            <h1>Document Editor</h1>
-            <p>Document ID: {documentId}</p>
-            <p>Our Tiptap editor will be implemented here.</p>
-        </div>
-    );
+    if (!documentId) {
+        navigate("/");
+        return null;
+    }
+
+    return <DocEditor boardId={documentId} />;
 }
-
-export default DocumentPage;
