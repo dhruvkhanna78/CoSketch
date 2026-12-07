@@ -143,6 +143,30 @@ export function WhiteboardEditor({ onHistoryChange }: WhiteboardEditorProps) {
                 e.preventDefault();
                 duplicateSelection();
             }
+
+            // --- YAHAN SE NAYA CODE ADD KAR ---
+            // Tool Shortcuts (V, H, R, etc.)
+            if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+                const key = e.key.toLowerCase();
+                const toolMap: Record<string, string> = {
+                    v: "select",
+                    h: "hand",
+                    r: "rectangle",
+                    c: "circle",
+                    l: "line",
+                    a: "arrow",
+                    o: "ellipse",
+                    p: "pen",
+                    e: "eraser",
+                    t: "text"
+                };
+                if (toolMap[key]) {
+                    setTool(toolMap[key]);
+                    return;
+                }
+            }
+            // --- NAYA CODE KHATAM ---
+
             if (e.key === "Escape") {
                 setSelectedIds([]);
                 setTool("select");

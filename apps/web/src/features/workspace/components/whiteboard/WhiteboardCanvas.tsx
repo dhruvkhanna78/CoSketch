@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import { Stage, Layer, Rect, Circle as KonvaCircle, Ellipse as KonvaEllipse, Line as KonvaLine, Text as KonvaText, Arrow } from "react-konva";
 import Konva from "konva";
 import { CanvasShape, CanvasPosition, ViewState, MIN_SCALE, MAX_SCALE } from "./types";
@@ -622,6 +622,77 @@ export function WhiteboardCanvas(props: Props) {
         });
     };
 
+    // --- MINIMAP LOGIC ---
+    const minimapWidth = 200;
+    const minimapHeight = 150;
+
+    // Har shape ki position ke hisaab se minimap ka viewport nikalna
+    const minimapBounds = useMemo(() => {
+        if (shapes.length === 0) return { x: -500, y: -500, width: 1000, height: 1000 };
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        shapes.forEach(s => {
+            // Shape ki approximate boundary nikalna
+            if (s.type === "line" || s.type === "path" || s.type === "arrow") {
+                for (let i = 0; i < s.points.length; i += 2) {
+                    minX = Math.min(minX, s.points[i]!);
+                    maxX = Math.max(maxX, s.points[i]!);
+                    minY = Math.min(minY, s.points[i + 1]!);
+                    maxY = Math.max(maxY, s.points[i + 1]!);
+                }
+            } else if (s.type === "circle") {
+                minX = Math.min(minX, s.x - s.radius);
+                maxX = Math.max(maxX, s.x + s.radius);
+                minY = Math.min(minY, s.y - s.radius);
+                maxY = Math.max(maxY, s.y + s.radius);
+            } else if (s.type === "ellipse") {
+                minX = Math.min(minX, s.x - s.radiusX);
+                maxX = Math.max(maxX, s.x + s.radiusX);
+                minY = Math.min(minY, s.y - s.radiusY);
+                maxY = Math.max(maxY, s.y + s.radiusY);
+            } else if (s.type === "rectangle") {
+                minX = Math.min(minX, s.x);
+                maxX = Math.max(maxX, s.x + s.width);
+                minY = Math.min(minY, s.y);
+                maxY = Math.max(maxY, s.y + s.height);
+            }
+        });
+
+        // Add padding
+        return { x: minX - 100, y: minY - 100, width: (maxX - minX) + 200, height: (maxY - minY) + 200 };
+    }, [shapes]);
+
+    // Minimap scale calculate karna
+    const miniScale = Math.min(minimapWidth / minimapBounds.width, minimapHeight / minimapBounds.height);
+    const miniX = (minimapWidth - minimapBounds.width * miniScale) / 2 - minimapBounds.x * miniScale;
+    const miniY = (minimapHeight - minimapBounds.height * miniScale) / 2 - minimapBounds.y * miniScale;
+
+    // Main canvas ka viewport minimap pe dikhana
+    const viewRect = {
+        x: (0 - view.x) / view.scale,
+        y: (0 - view.y) / view.scale,
+        width: canvasSize.width / view.scale,
+        height: canvasSize.height / view.scale
+    };
+
+    // Minimap pe click karke wahan pan karne ke liye
+    const handleMiniMapDrag = (e: any) => {
+        const stage = e.target.getStage();
+        const pointer = stage.getPointerPosition();
+        if (!pointer) return;
+
+        // Minimap coordinates ko world coordinates mein convert karna
+        const worldX = (pointer.x - miniX) / miniScale;
+        const worldY = (pointer.y - miniY) / miniScale;
+
+        // Main canvas ko wahan center karna
+        setView((v) => ({
+            ...v,
+            x: canvasSize.width / 2 - worldX * v.scale,
+            y: canvasSize.height / 2 - worldY * v.scale
+        }));
+    };
+
     return (
         <div
             ref={containerRef}
@@ -707,6 +778,70 @@ export function WhiteboardCanvas(props: Props) {
                             )}
                         </Layer>
                     </Stage>
+
+                    {/* MINIMAP */}
+                    <div style={{
+                        position: "absolute",
+                        bottom: "80px",
+                        right: "24px",
+                        width: minimapWidth,
+                        height: minimapHeight,
+                        background: "#fff",
+                        border: "1px solid #e8e9ed",
+                        borderRadius: "8px",
+                        overflow: "hidden",
+                        boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
+                        zIndex: 100,
+                        opacity: 0.95,
+                        cursor: "grab"
+                    }}>
+                        <Stage
+                            width={minimapWidth}
+                            height={minimapHeight}
+                            scaleX={miniScale}
+                            scaleY={miniScale}
+                            x={miniX}
+                            y={miniY}
+                            onMouseDown={handleMiniMapDrag}
+                            onMouseMove={(e) => {
+                                // Agar mouse button dabaya hua hai (dragging), tabhi move kare
+                                if (e.evt.buttons === 1) handleMiniMapDrag(e);
+                            }}
+                            onTouchMove={handleMiniMapDrag}
+                        >
+                            <Layer>
+                                {shapes.map(s => {
+                                    // Minimap me shapes ko thoda dark aur visible dikhaya hai
+                                    const common = {
+                                        id: s.id,
+                                        stroke: s.stroke || "#94a3b8",
+                                        strokeWidth: 2,
+                                        fill: (s as any).fill || "#cbd5e1",
+                                        opacity: (s as any).opacity ?? 1
+                                    };
+                                    if (s.type === "rectangle") return <Rect key={s.id} {...common} x={s.x} y={s.y} width={s.width} height={s.height} />;
+                                    if (s.type === "circle") return <KonvaEllipse key={s.id} {...common} x={s.x} y={s.y} radiusX={s.radius} radiusY={s.radius} />;
+                                    if (s.type === "ellipse") return <KonvaEllipse key={s.id} {...common} x={s.x} y={s.y} radiusX={s.radiusX} radiusY={s.radiusY} />;
+                                    if (s.type === "line" || s.type === "path") return <KonvaLine key={s.id} {...common} points={(s as any).points} stroke={s.stroke || "#94a3b8"} />;
+                                    if (s.type === "arrow") return <Arrow key={s.id} {...common} points={(s as any).points} fill={s.stroke || "#94a3b8"} />;
+                                    if (s.type === "text") return <KonvaText key={s.id} {...common} x={s.x} y={s.y} text={s.text} fontSize={s.fontSize} fill={s.fill || "#94a3b8"} />;
+                                    return null;
+                                })}
+
+                                {/* Viewport box jo batata hai tu kahan dekh raha hai */}
+                                <Rect
+                                    name="viewport-box"
+                                    x={viewRect.x}
+                                    y={viewRect.y}
+                                    width={viewRect.width}
+                                    height={viewRect.height}
+                                    fill="rgba(79, 107, 237, 0.2)" // Thoda dark fill
+                                    stroke="#4f6bed"
+                                    strokeWidth={2 / miniScale}
+                                />
+                            </Layer>
+                        </Stage>
+                    </div>
 
                     {tool === "select" && (
                         <SelectionOverlay key={selectedIds.join()} stageRef={stageRef} view={view} width={canvasSize.width} height={canvasSize.height} shapes={selected} setShapes={setShapes} />

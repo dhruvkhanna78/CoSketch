@@ -10,28 +10,43 @@ interface WhiteboardToolbarProps {
 
 export function WhiteboardToolbar({ state, selectedIds, onLayerAction, onDelete }: WhiteboardToolbarProps) {
     const tools = [
-        { id: "select", label: "Select", icon: MousePointer2 },
-        { id: "hand", label: "Pan", icon: Hand },
-        { id: "rectangle", label: "Rectangle", icon: Square },
-        { id: "circle", label: "Circle", icon: Circle },
-        { id: "line", label: "Line", icon: Minus },
-        { id: "arrow", label: "Arrow", icon: MoveRight },
-        { id: "ellipse", label: "Ellipse", icon: CircleDashed },
-        { id: "pen", label: "Draw", icon: Pencil },
-        { id: "eraser", label: "Eraser", icon: Eraser },
-        { id: "text", label: "Text", icon: Type },
+        { id: "select", label: "Select", icon: MousePointer2, shortcut: "V" },
+        { id: "hand", label: "Pan", icon: Hand, shortcut: "H" },
+        { id: "rectangle", label: "Rectangle", icon: Square, shortcut: "R" },
+        { id: "circle", label: "Circle", icon: Circle, shortcut: "C" },
+        { id: "line", label: "Line", icon: Minus, shortcut: "L" },
+        { id: "arrow", label: "Arrow", icon: MoveRight, shortcut: "A" },
+        { id: "ellipse", label: "Ellipse", icon: CircleDashed, shortcut: "O" },
+        { id: "pen", label: "Draw", icon: Pencil, shortcut: "P" },
+        { id: "eraser", label: "Eraser", icon: Eraser, shortcut: "E" },
+        { id: "text", label: "Text", icon: Type, shortcut: "T" },
     ];
 
     return (
         <aside className="editor-toolbar">
-            {tools.map(({ id, label, icon: Icon }) => (
+            {tools.map(({ id, label, icon: Icon, shortcut }) => (
                 <button
                     key={id}
-                    title={label}
+                    title={`${label} (${shortcut})`}
                     className={`editor-tool ${state.tool === id ? "active" : ""}`}
                     onClick={() => state.setTool(id)}
+                    style={{ position: "relative" }}
                 >
                     <Icon size={20} />
+                    <span
+                        style={{
+                            position: "absolute",
+                            bottom: 4,
+                            right: 6,
+                            fontSize: "9px",
+                            fontWeight: 600,
+                            color: state.tool === id ? "#4f6bed" : "#9297a1",
+                            opacity: state.tool === id ? 1 : 0.6,
+                            pointerEvents: "none",
+                        }}
+                    >
+                        {shortcut}
+                    </span>
                 </button>
             ))}
 

@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Undo2, Redo2 } from "lucide-react";
-import WhiteboardEditor from "../components/whiteboard/WhiteboardEditor";
+// Make sure to import named or default based on how WhiteboardEditor is exported
+import { WhiteboardEditor } from "../components/whiteboard/WhiteboardEditor";
 
 function BoardPage() {
     const { boardId } = useParams();
@@ -35,6 +36,14 @@ function BoardPage() {
         return () => window.removeEventListener("mouseup", handleMouseNav);
     }, [navigate]);
 
+    // Title save logic (handles empty state)
+    const handleNameSave = () => {
+        if (!boardName.trim()) {
+            setBoardName("Untitled board");
+        }
+        setIsEditingName(false);
+    };
+
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
             {/* Top Bar */}
@@ -51,25 +60,49 @@ function BoardPage() {
                     </button>
                     <div style={{ width: "1px", height: "24px", background: "#e8e9ed" }} />
 
-                    {/* Board Name Inline Edit */}
-                    <div>
-                        {isEditingName ? (
+                    {/* Board Name Inline Edit (Fixed Layout) */}
+                    <div style={{ position: "relative" }}>
+                        <strong
+                            onClick={() => setIsEditingName(true)}
+                            style={{
+                                display: "block",
+                                fontSize: "14px",
+                                fontWeight: 600,
+                                color: "#202124",
+                                cursor: "text",
+                                visibility: isEditingName ? "hidden" : "visible",
+                                minWidth: "100px" // Ensures it stays clickable even if empty
+                            }}
+                            title="Click to rename"
+                        >
+                            {boardName || "Untitled board"}
+                        </strong>
+
+                        {isEditingName && (
                             <input
                                 autoFocus
                                 value={boardName}
                                 onChange={(e) => setBoardName(e.target.value)}
-                                onBlur={() => setIsEditingName(false)}
-                                onKeyDown={(e) => { if (e.key === "Enter") setIsEditingName(false); }}
-                                style={{ fontSize: "14px", fontWeight: 600, color: "#202124", border: "1px solid #ccc", padding: "2px 4px", borderRadius: "4px", outline: "none" }}
+                                onBlur={handleNameSave}
+                                onKeyDown={(e) => { if (e.key === "Enter") handleNameSave(); }}
+                                style={{
+                                    position: "absolute",
+                                    top: 0,
+                                    left: 0,
+                                    width: "100%",
+                                    height: "100%",
+                                    fontSize: "14px",
+                                    fontWeight: 600,
+                                    color: "#202124",
+                                    border: "1px solid #4f6bed",
+                                    borderRadius: "4px",
+                                    outline: "none",
+                                    padding: "0 4px",
+                                    margin: 0,
+                                    background: "#fff",
+                                    boxSizing: "border-box"
+                                }}
                             />
-                        ) : (
-                            <strong
-                                onClick={() => setIsEditingName(true)}
-                                style={{ display: "block", fontSize: "14px", fontWeight: 600, color: "#202124", cursor: "text" }}
-                                title="Click to rename"
-                            >
-                                {boardName}
-                            </strong>
                         )}
                         <span style={{ display: "block", marginTop: "3px", color: "#9297a1", fontSize: "11px" }}>Board ID: {boardId}</span>
                     </div>
@@ -96,7 +129,7 @@ function BoardPage() {
             {/* Editor Area */}
             <div style={{ flex: 1, position: "relative", display: "flex", flexDirection: "column" }}>
                 <WhiteboardEditor
-                    onHistoryChange={(u, r, undo, redo) => {
+                    onHistoryChange={(u: boolean, r: boolean, undo: () => void, redo: () => void) => {
                         setCanUndo(u); setCanRedo(r);
                         setUndoFn(() => undo); setRedoFn(() => redo);
                     }}

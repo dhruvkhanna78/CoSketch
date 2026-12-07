@@ -89,6 +89,7 @@ Users should be able to:
 - Delete selected objects.
 - Duplicate objects.
 - Drag objects using intuitive interactions.
+- traverse on the canvas using minimap
 
 Selection should provide visible handles or outlines.
 
