@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bold, Italic, Underline as UnderlineIcon, Strikethrough, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, Link as LinkIcon, Quote, Highlighter, Type, Heading1, Heading2, Heading3, ChevronDown, Undo2, Redo2, Palette, Pipette, X } from "lucide-react";
+import { Bold, Italic, Underline as UnderlineIcon, Strikethrough, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, Link as LinkIcon, Quote, Highlighter, Type, Heading1, Heading2, Heading3, ChevronDown, Undo2, Redo2, Palette, Pipette, X, Image as ImageIcon } from "lucide-react";
 import { useEditor, EditorContent, Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
@@ -13,6 +13,7 @@ import Color from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
 import { Extension } from "@tiptap/core";
 import { HexColorPicker } from "react-colorful";
+import { CustomImage } from "./CustomImage";
 import { AppHeader } from "../AppHeader";
 import "./DocEditor.css";
 
@@ -93,9 +94,7 @@ const MenuBar = ({ editor }: { editor: Editor | null }) => {
             {/* Heading Dropdown */}
             <div style={{ position: "relative" }}>
                 <button type="button" onClick={(e) => { e.preventDefault(); setIsHeadingOpen(!isHeadingOpen); }} className="toolbar-select-btn" style={{ width: "110px" }}>
-                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {currentHeading}
-                    </span>
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{currentHeading}</span>
                     <ChevronDown size={14} style={{ opacity: 0.5, flexShrink: 0 }} />
                 </button>
                 {isHeadingOpen && (
@@ -129,15 +128,8 @@ const MenuBar = ({ editor }: { editor: Editor | null }) => {
 
             {/* Font Family Dropdown */}
             <div style={{ position: "relative" }}>
-                <button
-                    type="button"
-                    onClick={(e) => { e.preventDefault(); setIsFontFamilyOpen(!isFontFamilyOpen); }}
-                    className="toolbar-select-btn"
-                    style={{ width: "140px", justifyContent: "space-between" }}
-                >
-                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {currentFontFamily}
-                    </span>
+                <button type="button" onClick={(e) => { e.preventDefault(); setIsFontFamilyOpen(!isFontFamilyOpen); }} className="toolbar-select-btn" style={{ width: "140px", justifyContent: "space-between" }}>
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{currentFontFamily}</span>
                     <ChevronDown size={14} style={{ opacity: 0.5, flexShrink: 0 }} />
                 </button>
                 {isFontFamilyOpen && (
@@ -186,6 +178,33 @@ const MenuBar = ({ editor }: { editor: Editor | null }) => {
                 <ToolbarBtn title="Underline" onClick={() => editor.chain().focus().toggleUnderline().run()} isActive={editor.isActive("underline")}><UnderlineIcon size={16} /></ToolbarBtn>
                 <ToolbarBtn title="Strikethrough" onClick={() => editor.chain().focus().toggleStrike().run()} isActive={editor.isActive("strike")}><Strikethrough size={16} /></ToolbarBtn>
             </div>
+
+            <Divider />
+
+            {/* Add Image Button */}
+            <ToolbarBtn
+                title="Insert Image"
+                onClick={() => {
+                    const input = document.createElement("input");
+                    input.type = "file";
+                    input.accept = "image/*";
+                    input.onchange = (e: any) => {
+                        const file = e.target.files[0];
+                        if (file) {
+                            const reader = new FileReader();
+                            reader.onload = (readerEvent) => {
+                                const base64 = readerEvent.target?.result as string;
+                                editor.chain().focus().setImage({ src: base64 }).run();
+                            };
+                            reader.readAsDataURL(file);
+                        }
+                    };
+                    input.click();
+                }}
+                isActive={false}
+            >
+                <ImageIcon size={16} />
+            </ToolbarBtn>
 
             {/* Color Picker */}
             <div style={{ position: "relative" }}>
@@ -367,11 +386,11 @@ export default function DocEditor({ boardId }: DocEditorProps) {
     const [title, setTitle] = useState("Untitled Document");
     const [isSaving, setIsSaving] = useState(false);
 
-    const [isFocused, setIsFocused] = useState(true);
-    const editorRef = useRef<HTMLDivElement>(null);
-    const toolbarRef = useRef<HTMLDivElement>(null);
     const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const titleInputRef = useRef<HTMLInputElement>(null);
+
+    // ✅ Drag & Drop State
+    const [isDragging, setIsDragging] = useState(false);
 
     const editor = useEditor({
         extensions: [
@@ -388,6 +407,10 @@ export default function DocEditor({ boardId }: DocEditorProps) {
             FontSize,
             Color,
             Highlight.configure({ multicolor: true }),
+            CustomImage.configure({ // ✅ Custom Image Extension
+                inline: true,
+                allowBase64: true
+            }),
         ],
         content: localStorage.getItem(`doc_content_${boardId}`) ? JSON.parse(localStorage.getItem(`doc_content_${boardId}`)!) : "<p></p>",
         onUpdate: ({ editor }) => {
@@ -405,26 +428,37 @@ export default function DocEditor({ boardId }: DocEditorProps) {
         }, 800);
     };
 
+    // ✅ Drag & Drop Handlers
+    const handleDrop = (e: React.DragEvent) => {
+        e.preventDefault();
+        setIsDragging(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file && file.type.startsWith("image/")) {
+            const reader = new FileReader();
+            reader.onload = (readerEvent) => {
+                const base64 = readerEvent.target?.result as string;
+                editor?.chain().focus().setImage({ src: base64 }).run();
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+
+    const handleDragOver = (e: React.DragEvent) => {
+        e.preventDefault();
+        setIsDragging(true);
+    };
+
+    const handleDragLeave = (e: React.DragEvent) => {
+        e.preventDefault();
+        setIsDragging(false);
+    };
+
     // ✅ Page load hote hi title bar focus
     useEffect(() => {
         if (titleInputRef.current) {
             titleInputRef.current.focus();
             titleInputRef.current.select();
         }
-    }, []);
-
-    useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            const target = event.target as Node;
-            if (toolbarRef.current && toolbarRef.current.contains(target)) return;
-            if (editorRef.current && editorRef.current.contains(target)) {
-                setIsFocused(true);
-                return;
-            }
-            setIsFocused(false);
-        };
-        document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
     useEffect(() => {
@@ -463,6 +497,32 @@ export default function DocEditor({ boardId }: DocEditorProps) {
         localStorage.setItem("cosketch-projects", JSON.stringify(updatedProjects));
     };
 
+    // ✅ PNG Download Function
+    const downloadAsPng = async () => {
+        const editorElement = document.querySelector(".tiptap-content") as HTMLElement;
+        if (!editorElement) return;
+
+        try {
+            const { toPng } = await import("html-to-image");
+            const dataUrl = await toPng(editorElement, {
+                quality: 1,
+                backgroundColor: "#ffffff",
+                pixelRatio: 2,
+            });
+
+            const link = document.createElement("a");
+            const safeTitle = (title || "Untitled").trim().substring(0, 20).replace(/\s+/g, "-");
+            link.download = `${safeTitle}.png`;
+            link.href = dataUrl;
+            link.click();
+            link.download = `${title || "document"}.png`;
+            link.href = dataUrl;
+            link.click();
+        } catch (error) {
+            console.error("Failed to download PNG", error);
+        }
+    };
+
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100vh", background: "#ffffff" }}>
             <AppHeader
@@ -470,23 +530,40 @@ export default function DocEditor({ boardId }: DocEditorProps) {
                 onTitleChange={handleTitleChange}
                 idLabel="Document ID"
                 idValue={boardId}
+                onDownloadPng={downloadAsPng}
                 isSaving={isSaving}
                 titleInputRef={titleInputRef}
             />
 
-            <main style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", backgroundColor: "#f3f4f6", padding: "40px 24px 100px 24px" }}>
-                {isFocused && (
-                    <div ref={toolbarRef} style={{ position: "sticky", top: "24px", zIndex: 10, display: "flex", justifyContent: "center", width: "100%", marginBottom: "16px" }}>
-                        <MenuBar editor={editor} />
-                    </div>
-                )}
+            <main style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", backgroundColor: "#f3f4f6", padding: "40px 24px 100px 24px" }}>
+                <div style={{ position: "sticky", top: 0, zIndex: 10, display: "flex", justifyContent: "center", width: "100%", marginBottom: "16px" }}>
+                    <MenuBar editor={editor} />
+                </div>
 
                 <div
-                    ref={editorRef}
-                    onClick={() => setIsFocused(true)}
-                    style={{ width: "100%", maxWidth: "850px", minHeight: "1100px", background: "#ffffff", boxShadow: "0 4px 20px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.05)", borderRadius: "4px", padding: "80px 100px", marginTop: isFocused ? "0px" : "16px", marginBottom: "60px" }}
+                    onDrop={handleDrop}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    style={{
+                        width: "100%",
+                        maxWidth: "850px",
+                        minHeight: "calc(100vh - 80px)", // Screen jitna minimum bhar de
+                        height: "max-content", // ✅ Content badhne pe auto-extend hoga
+                        background: "#ffffff",
+                        boxShadow: "0 4px 20px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.05)",
+                        borderRadius: "4px",
+                        padding: "80px 100px",
+                        flexShrink: 0,
+                        marginBottom: "60px",
+                        border: isDragging ? "2px dashed #5468ff" : "1px solid transparent",
+                        transition: "border 0.2s ease",
+                        display: "flex",
+                        flexDirection: "column"
+                    }}
                 >
-                    <EditorContent editor={editor} className="tiptap-content" />
+                    <div style={{ flex: 1 }}>
+                        <EditorContent editor={editor} className="tiptap-content" />
+                    </div>
                 </div>
             </main>
         </div>

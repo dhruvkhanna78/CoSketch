@@ -66,6 +66,64 @@ export function WhiteboardCanvas(props: Props) {
         return () => observer.disconnect();
     }, []);
 
+    // ✅ Download Event Listener
+    useEffect(() => {
+        const handleDownload = (e: any) => {
+            const format = e.detail; // "png", "pdf", ya "svg"
+            const stage = stageRef.current;
+            if (!stage) return;
+
+            // Selection hatao taaki download mein border na aaye
+            const current = selectedIds;
+            setSelectedIds([]);
+
+            setTimeout(() => {
+                if (format === "svg") {
+                    // SVG Download
+                    // Konva SVG export direct support karta hai (browser ke through)
+                    // Par hum direct toDataURL nahi kar sakte SVG ke liye, hume image banakar SVG wrapper mein daalna padega
+                    const dataURL = stage.toDataURL({ pixelRatio: 2 });
+                    const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" width="${stage.width()}" height="${stage.height()}">
+                        <image href="${dataURL}" width="${stage.width()}" height="${stage.height()}" />
+                    </svg>`;
+                    const blob = new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.download = `whiteboard.svg`;
+                    link.href = url;
+                    link.click();
+                    URL.revokeObjectURL(url);
+                } else {
+                    const dataURL = stage.toDataURL({
+                        mimeType: format === "png" ? "image/png" : "image/jpeg",
+                        quality: 1,
+                        pixelRatio: 2,
+                    });
+
+                    if (format === "pdf") {
+                        const win = window.open("", "_blank");
+                        if (win) {
+                            win.document.write(`<img src="${dataURL}" style="width:100%;" />`);
+                            win.document.close();
+                            win.focus();
+                            win.print();
+                        }
+                    } else {
+                        const link = document.createElement("a");
+                        link.download = `whiteboard.${format}`;
+                        link.href = dataURL;
+                        link.click();
+                    }
+                }
+
+                setSelectedIds(current);
+            }, 100);
+        };
+
+        window.addEventListener("download-whiteboard", handleDownload);
+        return () => window.removeEventListener("download-whiteboard", handleDownload);
+    }, [selectedIds]);
+
     const setCursor = (cursor: string) => {
         const container = stageRef.current?.container();
         if (container) container.style.cursor = cursor;
