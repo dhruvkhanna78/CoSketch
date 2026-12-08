@@ -1,6 +1,7 @@
 import "./DashboardPage.css";
 import { useNavigate } from "react-router-dom";
 import { useState, useRef, useEffect } from "react";
+import { Header } from "../components/Header"; // Naya shared Header import kiya
 
 type Project = {
     id: string;
@@ -26,6 +27,7 @@ function getSavedProjects(): Project[] {
 function DashboardPage() {
     const navigate = useNavigate();
     const [savedProjects, setSavedProjects] = useState<Project[]>(getSavedProjects);
+    const [searchQuery, setSearchQuery] = useState(""); // Search state
 
     const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
     const [editingId, setEditingId] = useState<string | null>(null);
@@ -57,7 +59,6 @@ function DashboardPage() {
         setSavedProjects(updatedProjects);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedProjects));
 
-        // Agar Document hai, toh recent_docs mein bhi save karo
         if (type === "Document") {
             const recentDocs = JSON.parse(localStorage.getItem("recent_docs") || "[]");
             recentDocs.unshift({
@@ -83,20 +84,31 @@ function DashboardPage() {
             setEditingId(null);
             return;
         }
+
+        const newTitle = editTitle.trim();
+
+        // 1. Update Dashboard Projects list
         const updatedProjects = savedProjects.map((p) =>
-            p.id === projectId ? { ...p, title: editTitle.trim() } : p
+            p.id === projectId ? { ...p, title: newTitle } : p
         );
         setSavedProjects(updatedProjects);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedProjects));
 
-        // Recent docs mein bhi title update karo
         const project = savedProjects.find(p => p.id === projectId);
-        if (project && project.type === "Document") {
-            const recentDocs = JSON.parse(localStorage.getItem("recent_docs") || "[]");
-            const updatedDocs = recentDocs.map((d: any) =>
-                d.id === projectId ? { ...d, title: editTitle.trim(), updatedAt: new Date().toISOString() } : d
-            );
-            localStorage.setItem("recent_docs", JSON.stringify(updatedDocs));
+        if (project) {
+            if (project.type === "Document") {
+                // 2. Update Document specific keys
+                localStorage.setItem(`doc_title_${projectId}`, newTitle);
+
+                const recentDocs = JSON.parse(localStorage.getItem("recent_docs") || "[]");
+                const updatedDocs = recentDocs.map((d: any) =>
+                    d.id === projectId ? { ...d, title: newTitle, updatedAt: new Date().toISOString() } : d
+                );
+                localStorage.setItem("recent_docs", JSON.stringify(updatedDocs));
+            } else if (project.type === "Whiteboard") {
+                // 3. Update Whiteboard specific keys (BoardPage naya title yahan se uthata hai)
+                localStorage.setItem(`board_title_${projectId}`, newTitle);
+            }
         }
 
         setEditingId(null);
@@ -121,23 +133,18 @@ function DashboardPage() {
         setActiveMenuId(null);
     };
 
+    // Search Logic: Dashboard pe search box kaam karega
+    const filteredProjects = savedProjects.filter(p =>
+        p.title.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
     return (
         <div className="dashboard">
-            <nav className="topbar">
-                <div className="brand">
-                    <span className="brand-icon">✳</span>
-                    CoSketch
-                </div>
-                <div className="nav-right">
-                    <div className="search-box">
-                        <span>⌕</span>
-                        <input placeholder="Search your workspace..." />
-                        <span className="shortcut">⌘ K</span>
-                    </div>
-                    <button className="icon-button">♧</button>
-                    <div className="avatar">D</div>
-                </div>
-            </nav>
+            {/* Naya Shared Header */}
+            <Header
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+            />
 
             <main className="dashboard-content">
                 <section className="hero">
@@ -190,12 +197,12 @@ function DashboardPage() {
                     </div>
 
                     <div className="projects-grid">
-                        {savedProjects.map((project) => (
+                        {/* Yahan filteredProjects use kiya taaki search kaam kare */}
+                        {filteredProjects.slice(0, 4).map((project) => (
                             <div
                                 className={`project-card ${activeMenuId === project.id ? "active-menu" : ""}`}
                                 key={project.id}
                             >
-                                {/* Sirf preview pe click karne se navigate hoga */}
                                 <div
                                     className={`project-preview ${project.style || "blue"}`}
                                     onClick={() => navigate(project.type === "Whiteboard" ? `/board/${project.id}` : `/document/${project.id}`)}
@@ -226,7 +233,6 @@ function DashboardPage() {
                                         <p>{project.type} · {project.date}</p>
                                     </div>
 
-                                    {/* Dropdown Wrapper */}
                                     <div
                                         className="menu-wrapper"
                                         ref={activeMenuId === project.id ? menuRef : null}
@@ -269,8 +275,8 @@ function DashboardPage() {
                             </div>
                         ))}
 
-                        {savedProjects.length === 0 && (
-                            <p style={{ color: "gray", padding: "20px" }}>No recent projects found. Create one to get started!</p>
+                        {filteredProjects.length === 0 && (
+                            <p style={{ color: "gray", padding: "20px" }}>No projects found matching your search.</p>
                         )}
                     </div>
                 </section>
