@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ShareModal } from "./ShareModal"; // Make sure path is correct
 
 interface AppHeaderProps {
+    onDownloadPng?: () => void;
     title: string;
     onTitleChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     idLabel: string;
@@ -14,6 +15,7 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({
+    onDownloadPng,
     title,
     onTitleChange,
     idLabel,
@@ -97,6 +99,7 @@ export function AppHeader({
                 isOpen={isShareModalOpen}
                 onClose={() => setIsShareModalOpen(false)}
                 type={type}
+                onDownloadPng={onDownloadPng}
             />
         </>
     );

@@ -1,0 +1,250 @@
+/* Image sits on its own line, so text never jumps beside it.
+   text-align on the paragraph still controls left / center / right. */
+.img-node {
+    display: block;
+    margin: 12px 0;
+    line-height: 0;
+}
+
+.img-frame {
+    display: inline-block;
+    position: relative;
+    max-width: 100%;
+    vertical-align: top;
+}
+
+.img-frame.selected {
+    outline: 2px solid #5468ff;
+}
+
+.img-clip {
+    display: block;
+    overflow: hidden;
+    border-radius: 4px;
+}
+
+.img-node .img-clip img {
+    display: block;
+    max-width: none !important;
+    height: auto !important;
+    margin: 0 !important;
+}
+
+.img-handle {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    box-sizing: border-box;
+    background: #5468ff;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    touch-action: none;
+    z-index: 3;
+}
+
+.img-handle.nw {
+    top: -6px;
+    left: -6px;
+    cursor: nwse-resize;
+}
+
+.img-handle.n {
+    top: -6px;
+    left: calc(50% - 6px);
+    cursor: ns-resize;
+}
+
+.img-handle.ne {
+    top: -6px;
+    right: -6px;
+    cursor: nesw-resize;
+}
+
+.img-handle.e {
+    top: calc(50% - 6px);
+    right: -6px;
+    cursor: ew-resize;
+}
+
+.img-handle.se {
+    bottom: -6px;
+    right: -6px;
+    cursor: nwse-resize;
+}
+
+.img-handle.s {
+    bottom: -6px;
+    left: calc(50% - 6px);
+    cursor: ns-resize;
+}
+
+.img-handle.sw {
+    bottom: -6px;
+    left: -6px;
+    cursor: nesw-resize;
+}
+
+.img-handle.w {
+    top: calc(50% - 6px);
+    left: -6px;
+    cursor: ew-resize;
+}
+
+.img-bar {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    background: #111827;
+    border-radius: 8px;
+    white-space: nowrap;
+    line-height: 1;
+    z-index: 4;
+}
+
+.img-bar button {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: #fff;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.img-bar button:hover {
+    background: #374151;
+}
+
+.img-ghost {
+    position: absolute;
+    top: 0;
+    border: 2px dashed #5468ff;
+    background: rgba(84, 104, 255, 0.1);
+    pointer-events: none;
+    z-index: 5;
+}
+
+.img-ghost span {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    padding: 4px 6px;
+    line-height: 1;
+    background: #111827;
+    color: #fff;
+    font-size: 11px;
+    border-radius: 4px;
+    white-space: nowrap;
+}
+
+.crop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.75);
+}
+
+.crop-dialog {
+    background: #fff;
+    padding: 16px;
+    border-radius: 12px;
+    max-width: 92vw;
+    min-width: min(480px, 92vw);
+}
+
+.crop-stage {
+    position: relative;
+    width: fit-content;
+    margin: 0 auto;
+    line-height: 0;
+    user-select: none;
+}
+
+.crop-stage img {
+    display: block;
+    max-width: 80vw;
+    max-height: 65vh;
+}
+
+.crop-shade {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.crop-shade div {
+    position: absolute;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+}
+
+.crop-box {
+    position: absolute;
+    box-sizing: border-box;
+    border: 1px solid #fff;
+    cursor: move;
+    touch-action: none;
+}
+
+.crop-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 16px;
+}
+
+.crop-actions button {
+    padding: 7px 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #fff;
+    color: #374151;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.crop-actions button.active {
+    border-color: #5468ff;
+    color: #5468ff;
+}
+
+.crop-actions button.primary {
+    background: #5468ff;
+    border-color: #5468ff;
+    color: #fff;
+}
+
+/* Drag to move */
+.tiptap-content .ProseMirror {
+    position: relative;
+    min-height: calc(100vh - 240px);
+}
+
+.img-clip {
+    cursor: grab;
+}
+
+.img-clip:active {
+    cursor: grabbing;
+}
+
+.img-frame.selected .img-clip {
+    touch-action: none;
+}
+
+.img-node.free {
+    position: absolute;
+    margin: 0;
+    max-width: 100%;
+    z-index: 2;
+}

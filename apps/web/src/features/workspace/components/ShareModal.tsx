@@ -1,41 +1,37 @@
-import { X, Link as LinkIcon, Globe, Download, FileType2, FileText, ChevronDown } from "lucide-react";
+import { X, Link as LinkIcon, Globe, Download, FileType2, FileImage, FileCode2, ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 interface ShareModalProps {
     isOpen: boolean;
     onClose: () => void;
     type?: "Document" | "Whiteboard";
-    documentContent?: string;
+    onDownloadPng?: () => void; // Doc Editor se PNG download karne ke liye
 }
 
-export function ShareModal({ isOpen, onClose, type = "Document", documentContent }: ShareModalProps) {
+export function ShareModal({ isOpen, onClose, type = "Document", onDownloadPng }: ShareModalProps) {
     const [isCopied, setIsCopied] = useState(false);
     const [showDownloadMenu, setShowDownloadMenu] = useState(false);
 
     const [accessLevel, setAccessLevel] = useState("Can view");
     const [showAccessMenu, setShowAccessMenu] = useState(false);
+
     if (!isOpen) return null;
+
     const handleCopyLink = () => {
         navigator.clipboard.writeText(window.location.href);
         setIsCopied(true);
         setTimeout(() => setIsCopied(false), 2000);
     };
 
-    const downloadTxt = () => {
-        if (!documentContent) return;
-        const blob = new Blob([documentContent], { type: "text/plain;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `document.txt`;
-        link.click();
-        URL.revokeObjectURL(url);
-        setShowDownloadMenu(false);
-    };
-
     const downloadPdf = () => {
         setShowDownloadMenu(false);
         window.print();
+    };
+
+    const downloadWhiteboard = (format: "png" | "pdf" | "svg") => {
+        setShowDownloadMenu(false);
+        // Whiteboard ke liye custom event fire karenge
+        window.dispatchEvent(new CustomEvent("download-whiteboard", { detail: format }));
     };
 
     return (
@@ -133,10 +129,12 @@ export function ShareModal({ isOpen, onClose, type = "Document", documentContent
                     onClick={handleCopyLink}
                     style={{
                         display: "flex", alignItems: "center", justifyContent: "center", gap: "8px",
-                        background: "#5468ff", color: "#fff", border: "none",
+                        background: "#5468ff", color: "#ffffff", border: "none",
                         padding: "12px", borderRadius: "8px", fontSize: "14px", fontWeight: 600,
-                        cursor: "pointer", transition: "background 0.2s"
+                        cursor: "pointer", transition: "background 0.2s", width: "100%"
                     }}
+                    onMouseEnter={(e) => e.currentTarget.style.background = "#4154d6"}
+                    onMouseLeave={(e) => e.currentTarget.style.background = "#5468ff"}
                 >
                     <LinkIcon size={18} /> {isCopied ? "Link Copied!" : "Copy link"}
                 </button>
@@ -160,24 +158,41 @@ export function ShareModal({ isOpen, onClose, type = "Document", documentContent
                             <>
                                 <div style={{ position: "fixed", inset: 0, zIndex: 99 }} onClick={() => setShowDownloadMenu(false)} />
                                 <div style={{
-                                    position: "absolute", top: "100%", left: "50%", transform: "translateX(-50%)",
-                                    background: "#fff", border: "1px solid #e5e7eb", borderRadius: "8px",
-                                    boxShadow: "0 10px 25px rgba(0,0,0,0.1)", zIndex: 100, width: "140px",
-                                    display: "flex", flexDirection: "column", padding: "4px", marginTop: "8px"
+                                    position: "absolute",
+                                    top: "100%",
+                                    left: "0", // Left align kiya taaki screen se bahar na jaye
+                                    background: "#fff",
+                                    border: "1px solid #e5e7eb",
+                                    borderRadius: "8px",
+                                    boxShadow: "0 10px 25px rgba(0,0,0,0.1)",
+                                    zIndex: 100,
+                                    width: "160px",
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    padding: "4px",
+                                    marginTop: "8px"
                                 }}>
                                     {type === "Document" ? (
                                         <>
                                             <button onClick={downloadPdf} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "8px", border: "none", background: "transparent", cursor: "pointer", fontSize: "13px", color: "#374151", borderRadius: "4px" }} onMouseEnter={(e) => e.currentTarget.style.background = "#f3f4f6"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
                                                 <FileType2 size={16} /> Save as PDF
                                             </button>
-                                            <button onClick={downloadTxt} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "8px", border: "none", background: "transparent", cursor: "pointer", fontSize: "13px", color: "#374151", borderRadius: "4px" }} onMouseEnter={(e) => e.currentTarget.style.background = "#f3f4f6"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-                                                <FileText size={16} /> Save as TXT
+                                            <button onClick={() => { onDownloadPng?.(); setShowDownloadMenu(false); }} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "8px", border: "none", background: "transparent", cursor: "pointer", fontSize: "13px", color: "#374151", borderRadius: "4px" }} onMouseEnter={(e) => e.currentTarget.style.background = "#f3f4f6"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
+                                                <FileImage size={16} /> Save as PNG
                                             </button>
                                         </>
                                     ) : (
-                                        <button onClick={() => setShowDownloadMenu(false)} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "8px", border: "none", background: "transparent", cursor: "pointer", fontSize: "13px", color: "#374151" }}>
-                                            Coming soon...
-                                        </button>
+                                        <>
+                                            <button onClick={() => downloadWhiteboard("pdf")} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "8px", border: "none", background: "transparent", cursor: "pointer", fontSize: "13px", color: "#374151", borderRadius: "4px" }} onMouseEnter={(e) => e.currentTarget.style.background = "#f3f4f6"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
+                                                <FileType2 size={16} /> Save as PDF
+                                            </button>
+                                            <button onClick={() => downloadWhiteboard("png")} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "8px", border: "none", background: "transparent", cursor: "pointer", fontSize: "13px", color: "#374151", borderRadius: "4px" }} onMouseEnter={(e) => e.currentTarget.style.background = "#f3f4f6"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
+                                                <FileImage size={16} /> Save as PNG
+                                            </button>
+                                            <button onClick={() => downloadWhiteboard("svg")} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "8px", border: "none", background: "transparent", cursor: "pointer", fontSize: "13px", color: "#374151", borderRadius: "4px" }} onMouseEnter={(e) => e.currentTarget.style.background = "#f3f4f6"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
+                                                <FileCode2 size={16} /> Save as SVG
+                                            </button>
+                                        </>
                                     )}
                                 </div>
                             </>
