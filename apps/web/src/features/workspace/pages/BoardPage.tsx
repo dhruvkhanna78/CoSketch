@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Undo2, Redo2 } from "lucide-react";
 import { WhiteboardEditor } from "../components/whiteboard/WhiteboardEditor";
-import { AppHeader } from "../components/AppHeader"; // Sahi path
+import { AppHeader } from "../components/AppHeader";
 
 function BoardPage() {
     const { boardId } = useParams();
@@ -37,9 +37,13 @@ function BoardPage() {
         setTimeout(() => setIsSaving(false), 800);
     };
 
+    // ✅ FIX: useCallback use kiya taaki function stable rahe
+    const handleSaveStatusChange = useCallback((saving: boolean) => {
+        setIsSaving(saving);
+    }, []);
+
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
-            {/* NAYA HEADER */}
             <AppHeader
                 title={boardTitle}
                 onTitleChange={handleTitleChange}
@@ -48,9 +52,7 @@ function BoardPage() {
                 isSaving={isSaving}
             />
 
-            {/* Canvas Area */}
             <div style={{ flex: 1, position: "relative", display: "flex", flexDirection: "column" }}>
-
                 {/* Floating Undo/Redo */}
                 <div style={{ position: "absolute", top: "24px", right: "24px", display: "flex", alignItems: "center", gap: "4px", background: "#ffffff", padding: "6px", borderRadius: "8px", boxShadow: "0 4px 12px rgba(0,0,0,0.08)", zIndex: 50 }}>
                     <button onClick={undoFn} disabled={!canUndo} style={{ width: "32px", height: "32px", display: "flex", alignItems: "center", justifyContent: "center", border: "none", background: "transparent", cursor: canUndo ? "pointer" : "not-allowed", opacity: canUndo ? 1 : 0.4 }}>
@@ -62,10 +64,12 @@ function BoardPage() {
                 </div>
 
                 <WhiteboardEditor
+                    boardId={boardId || ""}
                     onHistoryChange={(u: boolean, r: boolean, undo: () => void, redo: () => void) => {
                         setCanUndo(u); setCanRedo(r);
                         setUndoFn(() => undo); setRedoFn(() => redo);
                     }}
+                    onSaveStatusChange={handleSaveStatusChange} // <-- Yahan pass kiya
                 />
             </div>
         </div>
