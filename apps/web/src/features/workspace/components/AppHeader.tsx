@@ -9,7 +9,8 @@ interface AppHeaderProps {
     idLabel: string;
     idValue?: string;
     isSaving: boolean;
-    type?: "Document" | "Whiteboard"; // NAYA PROP
+    type?: "Document" | "Whiteboard";
+    titleInputRef?: React.RefObject<HTMLInputElement | null>; // <-- YEH ADD KAR
 }
 
 export function AppHeader({
@@ -19,6 +20,7 @@ export function AppHeader({
     idValue,
     isSaving,
     type = "Document",
+    titleInputRef
 }: AppHeaderProps) {
     const navigate = useNavigate();
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -47,6 +49,7 @@ export function AppHeader({
                         <input
                             type="text"
                             value={title}
+                            ref={titleInputRef}
                             onChange={onTitleChange}
                             placeholder="Untitled"
                             style={{

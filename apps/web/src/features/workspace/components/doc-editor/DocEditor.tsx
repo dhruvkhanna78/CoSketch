@@ -11,12 +11,12 @@ import FontFamily from "@tiptap/extension-font-family";
 import { TextStyle } from "@tiptap/extension-text-style";
 import Color from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
-import { Extension } from "@tiptap/core"; // Naya Import
+import { Extension } from "@tiptap/core";
 import { HexColorPicker } from "react-colorful";
 import { AppHeader } from "../AppHeader";
 import "./DocEditor.css";
 
-// ✅ FIX 1: FontSize ab TextStyle ko extend nahi karega, alag extension hoga
+// Custom FontSize Extension
 const FontSize = Extension.create({
     name: "fontSize",
     addGlobalAttributes() {
@@ -367,14 +367,15 @@ export default function DocEditor({ boardId }: DocEditorProps) {
     const [title, setTitle] = useState("Untitled Document");
     const [isSaving, setIsSaving] = useState(false);
 
-    const [isFocused, setIsFocused] = useState(false);
+    const [isFocused, setIsFocused] = useState(true);
     const editorRef = useRef<HTMLDivElement>(null);
     const toolbarRef = useRef<HTMLDivElement>(null);
+    const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const titleInputRef = useRef<HTMLInputElement>(null);
 
     const editor = useEditor({
         extensions: [
             StarterKit.configure({
-                // ✅ FIX 3: Duplicate extensions ko roka
                 underline: false,
                 link: false,
             }),
@@ -382,19 +383,35 @@ export default function DocEditor({ boardId }: DocEditorProps) {
             Link.configure({ openOnClick: false }),
             Placeholder.configure({ placeholder: "Start writing..." }),
             TextAlign.configure({ types: ["heading", "paragraph"] }),
-            TextStyle, // ✅ FIX 2: TextStyle explicitly add kiya
+            TextStyle,
             FontFamily,
-            FontSize, // Ab ye separate extension hai
+            FontSize,
             Color,
             Highlight.configure({ multicolor: true }),
         ],
         content: localStorage.getItem(`doc_content_${boardId}`) ? JSON.parse(localStorage.getItem(`doc_content_${boardId}`)!) : "<p></p>",
         onUpdate: ({ editor }) => {
-            setIsSaving(true);
+            triggerSave();
             localStorage.setItem(`doc_content_${boardId}`, JSON.stringify(editor.getJSON()));
-            setTimeout(() => setIsSaving(false), 800);
         },
     });
+
+    // ✅ Save Trigger Function
+    const triggerSave = () => {
+        setIsSaving(true);
+        if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+        saveTimeoutRef.current = setTimeout(() => {
+            setIsSaving(false);
+        }, 800);
+    };
+
+    // ✅ Page load hote hi title bar focus
+    useEffect(() => {
+        if (titleInputRef.current) {
+            titleInputRef.current.focus();
+            titleInputRef.current.select();
+        }
+    }, []);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -429,14 +446,21 @@ export default function DocEditor({ boardId }: DocEditorProps) {
         setTitle(newTitle);
         localStorage.setItem(`doc_title_${boardId}`, newTitle);
 
-        setIsSaving(true);
-        setTimeout(() => setIsSaving(false), 800);
+        triggerSave();
 
+        // 1. Recent Docs update karo (for internal use)
         const recentDocs = JSON.parse(localStorage.getItem("recent_docs") || "[]");
         const updatedDocs = recentDocs.map((d: any) =>
             d.id === boardId ? { ...d, title: newTitle, updatedAt: new Date().toISOString() } : d
         );
         localStorage.setItem("recent_docs", JSON.stringify(updatedDocs));
+
+        // 2. Dashboard wale Projects update karo (cosketch-projects)
+        const savedProjects = JSON.parse(localStorage.getItem("cosketch-projects") || "[]");
+        const updatedProjects = savedProjects.map((p: any) =>
+            p.id === boardId ? { ...p, title: newTitle || "Untitled Document" } : p
+        );
+        localStorage.setItem("cosketch-projects", JSON.stringify(updatedProjects));
     };
 
     return (
@@ -447,6 +471,7 @@ export default function DocEditor({ boardId }: DocEditorProps) {
                 idLabel="Document ID"
                 idValue={boardId}
                 isSaving={isSaving}
+                titleInputRef={titleInputRef}
             />
 
             <main style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", alignItems: "center", backgroundColor: "#f3f4f6", padding: "40px 24px 100px 24px" }}>
