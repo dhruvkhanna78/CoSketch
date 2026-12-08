@@ -5,11 +5,21 @@ import { CanvasShape, ViewState } from "./types";
 import "./WhiteboardEditor.css";
 
 interface WhiteboardEditorProps {
+    boardId: string;
     onHistoryChange?: (canUndo: boolean, canRedo: boolean, undo: () => void, redo: () => void) => void;
+    onSaveStatusChange?: (isSaving: boolean) => void; // <-- YEH ADD KAR
 }
 
-export function WhiteboardEditor({ onHistoryChange }: WhiteboardEditorProps) {
-    const [shapes, setShapes] = useState<CanvasShape[]>([]);
+export function WhiteboardEditor({ boardId, onHistoryChange, onSaveStatusChange }: WhiteboardEditorProps) {
+    // LocalStorage se load karne ke liye
+    const [shapes, setShapes] = useState<CanvasShape[]>(() => {
+        try {
+            const saved = localStorage.getItem(`board_content_${boardId}`);
+            return saved ? JSON.parse(saved) : [];
+        } catch (e) {
+            return [];
+        }
+    });
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [view, setView] = useState<ViewState>({ x: 0, y: 0, scale: 1 });
     const [tool, setTool] = useState("select");
@@ -51,6 +61,26 @@ export function WhiteboardEditor({ onHistoryChange }: WhiteboardEditorProps) {
             return next;
         });
     }, [historyPointer]);
+
+    // Ref to track save timeout
+    const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+    // Auto-save effect
+    useEffect(() => {
+        if (!boardId) return;
+
+        onSaveStatusChange?.(true); // "Saving..." trigger
+        if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+
+        saveTimeoutRef.current = setTimeout(() => {
+            localStorage.setItem(`board_content_${boardId}`, JSON.stringify(shapes));
+            onSaveStatusChange?.(false); // "Saved" trigger
+        }, 800);
+
+        return () => {
+            if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+        };
+    }, [shapes, boardId, onSaveStatusChange]);
 
     const undo = useCallback(() => {
         if (historyPointer > 0) {
